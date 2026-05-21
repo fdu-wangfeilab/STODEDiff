@@ -2,8 +2,6 @@
 
 STODEDiff enables continuous reconstruction of spatial transcriptomics slices via latent dynamical modeling.
 
----
-
 ## Overview
 
 STODEDiff models spatial transcriptomics slice progression as a continuous latent dynamical process.
@@ -15,8 +13,6 @@ The framework combines:
 - Diffusion reconstruction
 - Continuous slice interpolation
 
----
-
 ## Environment
 
 ```bash
@@ -26,15 +22,12 @@ conda activate stodediff
 pip install -r requirements.txt
 ```
 
----
-
 ## Dataset
 
 Dataset:
 
 [Google Drive](https://drive.google.com/drive/folders/1-MDyj9ZNgjjnMz8MUVUUo--dTISUeQ--?usp=sharing)
 
----
 
 ## Running
 

@@ -31,14 +31,12 @@ The framework also enables dense intermediate-slice generation for 3D visualizat
 
 STODEDiff models spatial transcriptomics slice progression as a continuous latent dynamical process.
 
-STODEDiff models spatial transcriptomics slice progression as a continuous latent dynamical process.
-
 The framework combines:
 
-- Variational autoencoder
-- Neural ODE
-- Diffusion reconstruction
-- Continuous slice interpolation
+- Variational autoencoders
+- Neural ODE-based latent dynamics
+- Latent diffusion model
+- Continuous slice interpolation and extrapolation
 
 ## Environment
 
@@ -51,14 +49,12 @@ pip install -r requirements.txt
 
 ## Dataset
 
-Dataset:
-
-[Google Drive](https://drive.google.com/drive/folders/1-MDyj9ZNgjjnMz8MUVUUo--dTISUeQ--?usp=sharing)
+Dataset: [Google Drive](https://drive.google.com/drive/folders/1-MDyj9ZNgjjnMz8MUVUUo--dTISUeQ--?usp=sharing)
 
 
 ## Running
 
-Single slice reconstruction:
+Single-slice reconstruction:
 
 ```bash
 python test_STODEDiff.py

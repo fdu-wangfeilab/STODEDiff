@@ -204,7 +204,7 @@ pretrain_iters, pretrain_lr, latent_coeff, epochs, iters, \
 batch_size = 1024 # data1
 iters = 1000 # data1
 
-# ******************* diffusion ******************* # TODO，看一下数据，这里是否还需要对齐
+# Diffusion pre-training
 train_x_adata1 = ann_data[~ann_data.obs['slice'].isin(slices_to_remove)].copy()
 
 train_cond_latent, spatials_list = get_3dSpatials(ann_data, remove_slice)

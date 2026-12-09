@@ -189,26 +189,34 @@ pretrain_iters, pretrain_lr, latent_coeff, epochs, iters, \
     batch_size, lr, act_name, n_sim_cells, latent_dim, drift_latent_size, enc_latent_list, dec_latent_list = get_diffOde_arguments(data_name, split_type)
 
 
-# batch_size = 1024 # data1
-# iters = 500 # data1
+# ODE-stage settings: batch size and optimization iterations per epoch.
 
-# batch_size = 512 # data2 inter infer
-# iters = 500 # data2 inter infer
+# Dataset 1: single-section interpolation / extrapolation
+# batch_size = 1024
+# iters = 500
 
-batch_size = 1024 # data3 inter 
-iters = 100 # data3 inter
+# Dataset 2: single-section interpolation / extrapolation
+# batch_size = 512
+# iters = 500
 
-# batch_size = 512 # data3 infer 
-# iters = 100 # data3 infer 
+# Dataset 3: single-section interpolation
+batch_size = 1024
+iters = 100
 
-# batch_size = 256 # data4 inter bs512 it500best
-# iters = 100 # data4 inter
+# Dataset 3: single-section extrapolation
+# batch_size = 512
+# iters = 100
 
-# batch_size = 128 # data4 infer  bs256 it100best
-# iters = 100 # data4 infer
+# Dataset 4: single-section interpolation
+# batch_size = 256
+# iters = 100
+
+# Dataset 4: single-section extrapolation
+# batch_size = 128
+# iters = 100
 
 
-# ******************* diffusion ******************* # TODO，看一下数据，这里是否还需要对齐
+# Diffusion pre-training
 train_x_adata1 = ann_data[~ann_data.obs['slice'].isin(slices_to_remove)].copy()
 
 train_cond_latent, spatials_list = get_3dSpatials(ann_data, remove_slice)

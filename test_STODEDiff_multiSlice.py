@@ -37,33 +37,22 @@ data_spatial_array_list = []
 test_x_adata_origin_list = []
 
 for slice_idx in remove_slice:
-    print(f'=== Loading and preprocessing slice {slice_idx} ===')
+    print(f'=== Loading slice {slice_idx} ===')
 
-    # 1️⃣ 取出对应切片
+    # measured expression of the held-out section (the processed data are already normalized and log-transformed)
     adata_slice = combined_adata[combined_adata.obs['slice'] == slice_idx].copy()
     test_x_adata_origin_list.append(adata_slice)
-
-    # 2️⃣ RNA预处理（如归一化、过滤）
-    adata_processed = preprocessing_rna(
-        dataset,
-        adata_slice.copy(),
-        min_features=0,
-        min_cells=0
-    )
-
-    # 3️⃣ 转为稠密矩阵并保存
-    X_dense = adata_processed.X.toarray() if sp.issparse(adata_processed.X) else adata_processed.X
+    X_dense = adata_slice.X.toarray() if sp.issparse(adata_slice.X) else adata_slice.X
     data_spatial_array_list.append(X_dense)
 
 gene_names = train_x_adata1.var_names
 
-# ************** 训练vae ***********************
+# ******************* VAE 1 (2,000 -> 256) *******************
 
 
 threeD = True
 vae_bs = 128 
 train_vae_adata, train_vae_loader, test_vae_loader, vae_coord_train = load_data_spCond(train_vae_adata1,  batch_size=vae_bs, threeD=threeD) 
-# _, _, test_x_loader, vae_coord = load_data_spCond(test_x_adata1_origin, batch_size=vae_bs, threeD=threeD)
 
 seed = 124
 np.random.seed(seed) # seed
@@ -109,13 +98,12 @@ vae_ckpt = "test101_infer5-7_250-256.pth"
 
 vae_path = vae_ckpt_path + vae_ckpt
 train_vae_SPCond(train_vae_loader, vae, device,  pretrain_iters, pretrain_lr, kl_coeff=0.0, path2=vae_path)
-# vae = torch.load(vae_path)
 print("VAE1 Training finished!")
 
-# ******************* 第二层vae **********************
+# ******************* VAE 2 (256 -> 128) *******************
 train_all_adata, train_all_loader, test_all_loader, vae_all_coord_train = load_data_spCond(combined_adata, batch_size=vae_bs, threeD=threeD)
 
-latent_data = vae.encodeBatch(test_all_loader, device=device, eval=True) # 评估模式计算latent256
+latent_data = vae.encodeBatch(test_all_loader, device=device, eval=True)  # 256-dimensional latent representations of all sections
 latent_adata = ad.AnnData(latent_data)
 latent_adata.obs = combined_adata.obs
 latent_adata.obsm = combined_adata.obsm
@@ -129,8 +117,8 @@ train_x_adata1 = combined_adata[~combined_adata.obs['slice'].isin(slices_to_remo
 test_x_adata1 = combined_adata[combined_adata.obs['slice'].isin(remove_slice)].copy()
 
 
-train_vae_adata, train_vae_loader, test_vae_loader, vae_coord_train = load_data_spCond(train_vae_adata1, batch_size=vae_bs, threeD=threeD) #128
-_, _, test_x_loader, vae_coord = load_data_spCond(test_x_adata1, batch_size=vae_bs, threeD=threeD) #128
+train_vae_adata, train_vae_loader, test_vae_loader, vae_coord_train = load_data_spCond(train_vae_adata1, batch_size=vae_bs, threeD=threeD)
+_, _, test_x_loader, vae_coord = load_data_spCond(test_x_adata1, batch_size=vae_bs, threeD=threeD)
 
 seed = 124
 np.random.seed(seed)
@@ -147,7 +135,7 @@ latent_encoder = LinearVAENetSPCond(
     input_dim=n_genes, latent_size_list=enc_latent_list, output_dim=latent_dim, act_name=latent_enc_act, threeD=threeD
 ) 
 obs_decoder = LinearNetSP(
-    input_dim=latent_dim, latent_size_list=dec_latent_list, output_dim=n_genes, act_name="relu",#"relu"
+    input_dim=latent_dim, latent_size_list=dec_latent_list, output_dim=n_genes, act_name="relu",
     threeD = threeD 
 )
 vae2 = VAE_SPCond(
@@ -162,12 +150,11 @@ vae2_ckpt = "test101_infer5-7_250-256-128.pth"
 
 vae2_path = vae_ckpt_path + vae2_ckpt
 train_vae_SPCond(train_vae_loader, vae2, device, pretrain_iters, pretrain_lr, kl_coeff=0.0, path2=vae2_path)
-# vae2 = torch.load(vae2_path)
 print("VAE2 Training finished!")
 # *************************************************
 
 
-# ******************* ode *************************
+# ******************* Neural ODE *******************
 print("=" * 70)
 data_name= "dataset" + str(dataset)
 print("[ {} ]".format(data_name).center(60))
@@ -201,8 +188,9 @@ print("Test slices={}".format(test_slices))
 pretrain_iters, pretrain_lr, latent_coeff, epochs, iters, \
     batch_size, lr, act_name, n_sim_cells, latent_dim, drift_latent_size, enc_latent_list, dec_latent_list = get_diffOde_arguments(data_name, split_type)
 
-batch_size = 1024 # data1
-iters = 1000 # data1
+# ODE-stage settings for Dataset 1
+batch_size = 1024
+iters = 1000
 
 # Diffusion pre-training
 train_x_adata1 = ann_data[~ann_data.obs['slice'].isin(slices_to_remove)].copy()
@@ -214,8 +202,8 @@ coords1 = [
 coords1 = torch.FloatTensor(coords1) # shape: (n_cells, 3)
 spatials_list_tensor = torch.FloatTensor(spatials_list)
 
-# Data ="test101_inter3-5_2000-256-128_diffusion" # 
-Data ="test101_infer5-7_2000-256-128_diffusion" # 
+# Data ="test101_inter3-5_2000-256-128_diffusion"
+Data ="test101_infer5-7_2000-256-128_diffusion"
 
 
 train_ode_data, diffusion_model = diffusion_train(vae2, train_cond_latent, device, Data, dataset, train_x_adata1, test_x_adata1, vae_bs, threeD, latent_dim)
@@ -240,7 +228,6 @@ if not os.path.isfile(save_path_prefix):
         train_data, train_slices, latent_ode_model, latent_coeff=latent_coeff, epochs=epochs, iters=iters,
         batch_size=batch_size, lr=lr, pretrain_iters=pretrain_iters, pretrain_lr=pretrain_lr, kl_coeff=0.0, 
         labels = coords1, cfg=True, w= 2
-        # labels = coords1, cfg=False, w= 2
     )
 
     torch.save(latent_ode_model.state_dict(), save_path_prefix) 
@@ -248,17 +235,8 @@ else:
     latent_ode_model.load_state_dict(torch.load(save_path_prefix))    
     
 
-latent, all_recon_obs = diffOdeSP_VAESP_time_Predict(latent_ode_model, traj_data, slices, n_cells=n_sim_cells, labels=spatials_list_tensor)  # using 
+latent, all_recon_obs = diffOdeSP_VAESP_time_Predict(latent_ode_model, traj_data, slices, n_cells=n_sim_cells, labels=spatials_list_tensor)
 
-# coords1 = spatials_list[remove_slice[0]]
-# latent_res = diffusion_impute(latent_ode_model.diff_decoder, latent_ode_model.vae_model, latent[remove_slice[0]].cpu().detach().numpy(), labels1=coords1, gene_num = n_genes, device=device) # TODO best
-
-
-# device = 'cpu'
-# # train_x_latent = latent[remove_slice[0]].cpu().detach().numpy()
-# # latent_res = reconstruct_from_latent_ae_spCond(vae2, train_x_latent,coords1, device=device)
-# res = reconstruct_from_latent_ae_spCond(vae, latent_res, coords1, device=device)
-# # res = reconstruct_from_latent_ae_spCond(vae, train_x_latent,vae_coord_train, device=device)
 
 
 # Data = 'test101_vaesp_spCond_test3-5test_1110relu_2000-256-128_vae_diffusion(bs2048)_ode(bs1024_iter1000)_cfg_from0slice_diffRecon'
@@ -272,14 +250,11 @@ if not os.path.exists(outdir):
 test_genes = gene_names
 all_res = []
 
-# tmp_remove_slice = list(range(8))
-# tmp_remove_slice = [0,1,2,3,4,5,6]
 
 for i, slice_idx in enumerate(remove_slice):
-# for i, slice_idx in enumerate(tmp_remove_slice):
     print(f'=== Processing slice {slice_idx} ===')
 
-    # 1️⃣ diffusion插值
+    # reconstruction latent generated by the diffusion model conditioned on the predicted dynamical latent state
     coords1 = spatials_list[slice_idx]
     latent_input = latent[slice_idx].cpu().detach().numpy()
     latent_res = diffusion_impute(
@@ -288,19 +263,17 @@ for i, slice_idx in enumerate(remove_slice):
         latent_input,
         labels1=coords1
     )
-    # latent_res = reconstruct_from_latent_ae_spCond(vae2, latent_input,coords1, device='cpu')
 
-    # device = 'cpu'
-    # 2️⃣ 从latent重建到基因表达空间
+    # gene expression decoded by the first VAE decoder
     res = reconstruct_from_latent_ae_spCond(vae, latent_res, coords1, device='cpu')
     all_res.append(res)
 
-    # 3️⃣ 保存csv
+    # save the reconstructed expression
     diffusion_result_pd = pd.DataFrame(res, columns=test_genes)
     diffusion_result_pd.to_csv(os.path.join(outdir, f'diffusion_impute_slice{slice_idx}.csv'),
                                header=True, index=True)
 
-    # 4️⃣ 绘制空间可视化
+    # spatial visualization
     show_gene = load_show_gene(dataset)
     spatial_key = 'spatial'
 

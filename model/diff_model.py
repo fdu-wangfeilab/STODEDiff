@@ -270,7 +270,7 @@ class SelfAttention(nn.Module):
         out = attn @ v  # [B, C]
         return self.proj(out) 
 
-# SE block（通道注意力）
+# SE block (channel attention)
 class SEBlock(nn.Module):
     def __init__(self, dim, reduction=16):
         super().__init__()
@@ -295,23 +295,23 @@ class Cell_Unet_SP(nn.Module):
         self.class_embed = nn.Embedding(num_classes, hidden_num[0])
         self.fourier = FourierFeatureEmbedding(input_dim=2, num_frequencies=6)
         
-        # 坐标输入是 [B, 2]
+        # coordinate embedding
         self.xyz_embed = nn.Sequential(
-            nn.Linear(3, hidden_num[0]),   # hidden_dim 可设为 128 或和 time embedding 对齐
+            nn.Linear(3, hidden_num[0]),   # hidden size matches the time embedding
             nn.SiLU(),
             nn.LayerNorm(hidden_num[0])
         )
         self.cond_dim = 512
         # self.cond_dim = 6144#2048
         self.xy_embed = nn.Sequential(
-            # nn.Linear(40, hidden_num[0]),  # 输入变成了 24 → hidden_num[0]
-            nn.Linear(60, hidden_num[0]),  # 输入变成了 24 → hidden_num[0]
-            # nn.Linear(2, hidden_num[0]),   # hidden_dim 可设为 128 或和 time embedding 对齐
+            # nn.Linear(40, hidden_num[0]),  # positional encoding -> hidden_num[0]
+            nn.Linear(60, hidden_num[0]),  # positional encoding -> hidden_num[0]
+            # nn.Linear(2, hidden_num[0]),   # hidden size matches the time embedding
             nn.SiLU(),
             nn.LayerNorm(hidden_num[0])
         )
         self.pos_emb = nn.Sequential(
-            nn.Linear(2, input_dim),  # 输出维度和 z 一致
+            nn.Linear(2, input_dim),  # output dimension equals that of z
             # nn.SiLU()
         )
         self.final_cond_map = nn.Sequential(
@@ -321,10 +321,10 @@ class Cell_Unet_SP(nn.Module):
         )
         # Create layers dynamically  
         self.layers = nn.ModuleList()  
-        self.attn_blocks = nn.ModuleList()  # Attention 加在中间层
+        self.attn_blocks = nn.ModuleList()  # attention blocks
         self.se_blocks = nn.ModuleList()    # SE blocks
         self.adalns = nn.ModuleList()  # AdaLN blocks
-        self.cond_layers = nn.ModuleList()  # 条件层
+        self.cond_layers = nn.ModuleList()  # conditioning layer
 
         self.layers.append(ResidualBlock(input_dim, hidden_num[0], hidden_num[0]))
         self.attn_blocks.append(SelfAttention(hidden_num[0]))
@@ -334,7 +334,7 @@ class Cell_Unet_SP(nn.Module):
         self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=self.cond_dim))  # AdaLN for input layer
         # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=40))  # AdaLN for input layer
         # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=latent_dim))  # AdaLN for input layer
-        self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[0]))  # 条件层
+        self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[0]))  # conditioning layer
 
 
         for i in range(len(hidden_num)-1):  
@@ -346,13 +346,13 @@ class Cell_Unet_SP(nn.Module):
             self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=self.cond_dim))  # AdaLN for middle layers
             # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=40))  # AdaLN for middle layers
             # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=latent_dim))  # AdaLN for middle layers
-            self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[i+1]))  # 条件层
+            self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[i+1]))  # conditioning layer
   
         self.reverse_layers = nn.ModuleList()  
         self.reverse_attn = nn.ModuleList()
         self.reverse_se = nn.ModuleList()
         self.reverse_adalns = nn.ModuleList()
-        self.reverse_cond_layers = nn.ModuleList()  # 条件层
+        self.reverse_cond_layers = nn.ModuleList()  # conditioning layer
 
         for i in reversed(range(len(hidden_num)-1)):  
             self.reverse_layers.append(ResidualBlock(hidden_num[i+1], hidden_num[i], hidden_num[0]))  
@@ -385,7 +385,7 @@ class Cell_Unet_SP(nn.Module):
         if y is not None:
             y = y.to(self.device).float()
             y_emb = self.cond_embed(y)  # [B, hidden_dim]
-            emb = emb + y_emb  # 条件注入：与时间 embedding 相加
+            emb = emb + y_emb  # condition added to the time embedding
         if condi_flag == None and y2 != None:
             y2 = maybe_drop_cond(y2, drop_prob=p1)
         if y2 is not None:
@@ -395,7 +395,7 @@ class Cell_Unet_SP(nn.Module):
             y2_emb = self.xy_embed(y2)
             # y2 = y2.to(self.device).int() # using
             # y2_emb = self.class_embed(y2) # using
-            # emb = emb + y2_emb  # 条件注入：与时间 embedding 相加
+            # emb = emb + y2_emb  # condition added to the time embedding
         else :
             y2_emb = torch.zeros((x_input.shape[0], self.hidden_num[0]), device=self.device)
             # y2_emb = torch.zeros((x_input.shape[0], 40), device=self.device)
@@ -445,12 +445,12 @@ class Cell_Unet_SP(nn.Module):
         if y is not None:
             y = y.to(self.device).float()
             y_emb = self.cond_embed(y)  # [B, hidden_dim]
-            emb = emb + y_emb  # 条件注入：与时间 embedding 相加
+            emb = emb + y_emb  # condition added to the time embedding
         if y2 is not None:
         #     # y2 = y2.to(self.device).float()
             y2 = y2.to(self.device).int()
         #     y2_emb = self.class_embed(y2)
-        #     emb = emb + y2_emb  # 条件注入：与时间 embedding 相加
+        #     emb = emb + y2_emb  # condition added to the time embedding
         x = x_input.float()  
   
         # Forward pass with history saving  
@@ -497,11 +497,11 @@ class Cell_Unet_SP(nn.Module):
         if y is not None:
             y = y.to(self.device).float()
             y_emb = self.cond_embed(y)  # [B, hidden_dim]
-            # emb = emb + y_emb  # 条件注入：与时间 embedding 相加
+            # emb = emb + y_emb  # condition added to the time embedding
         if y2 is not None:
             y2 = y2.to(self.device).float()
             y2_emb = self.xy_embed(y2)
-            # emb = emb + y2_emb  # 条件注入：与时间 embedding 相加
+            # emb = emb + y2_emb  # condition added to the time embedding
         emb_concat = torch.cat([t_emb, y_emb, y2_emb], dim=-1) 
         emb = self.final_cond_map(emb_concat)
         x = x_input.float()  

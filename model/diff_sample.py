@@ -63,7 +63,7 @@ def ddim_sample_stDiffV4SP(model,
                 p1 =1,
                 p2 =1 ):
     """_summary_
-    V4 表示 latent ode model内的版本， 这里应该是V5，表示diff_ode混合训练
+    DDIM sampling for the denoising model used with the latent ODE model.
     Args:
         model (_type_): denoising model
         dataloader (_type_): _description_
@@ -92,7 +92,7 @@ def ddim_sample_stDiffV4SP(model,
     # print(timesteps)
     sample_steps = sample_steps
 
-    # 计算迭代步长，跳步操作
+    # step size for skipping diffusion steps
     jump = num_step // sample_steps
     # timesteps = np.arange(0, num_step, jump)
     # # print(timesteps)
@@ -201,7 +201,7 @@ def ddim_sample_stDiff_V5SP(model,
     # print(timesteps)
     sample_steps = sample_steps
 
-    # 计算迭代步长，跳步操作
+    # step size for skipping diffusion steps
     jump = num_step // sample_steps
     # timesteps = np.arange(0, num_step, jump)
     # # print(timesteps)

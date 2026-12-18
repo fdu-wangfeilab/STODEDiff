@@ -4,7 +4,7 @@
 
 Spatial transcriptomics enables the profiling of gene expression while preserving spatial context, providing a powerful approach for studying tissue organization and spatially coordinated biological processes. However, most spatial transcriptomics datasets are collected as discrete tissue sections, leaving gaps between slices and limiting continuous three-dimensional (3D) reconstruction.
 
-Many existing spatial transcriptomics reconstruction methods rely on spatial coordinates, slice indices, or neighboring slices to generate intermediate sections, without explicitly modeling global cross-slice variation. This limits their performance in slice prediction and 3D reconstruction tasks.
+Many existing spatial transcriptomics reconstruction methods rely on spatial coordinates, slice indices, or neighboring slices to generate intermediate sections, without explicitly modeling global cross-slice variation, which may limit their performance in reconstructing unobserved slices.
 
 ## Results
 
@@ -14,14 +14,7 @@ STODEDiff first embeds spatial gene expression profiles into latent representati
 
 By learning continuous latent trajectories, STODEDiff supports both interpolation between observed slices and extrapolation beyond the observed range.
 
-Across multiple spatial transcriptomics datasets, STODEDiff improves or matches competing methods in:
-- interpolation
-- extrapolation
-- marker-gene recovery
-- clustering consistency
-- differential expression analysis
-
-The framework also enables dense intermediate-slice generation for 3D visualization.
+Across multiple spatial transcriptomics datasets, STODEDiff achieves higher reconstruction accuracy than competing methods in most interpolation and extrapolation settings, preserves marker-gene expression patterns, and supports downstream clustering and differential expression analyses, while enabling dense intermediate-slice generation for 3D visualization.
 
 ## Framework
 
@@ -51,16 +44,31 @@ pip install -r requirements.txt
 
 Dataset: [Google Drive](https://drive.google.com/drive/folders/1-MDyj9ZNgjjnMz8MUVUUo--dTISUeQ--?usp=sharing)
 
+Place the downloaded files (`Data1_processed.h5ad`–`Data4_processed.h5ad`) in the `dataset/` folder.
+
+- Dataset 1: mouse olfactory bulb (Slide-seqV2), 8 sections (0–7)
+- Dataset 2: human DLPFC (10x Visium), 12 sections from three donors (0–3: Br5292, 4–7: Br5595, 8–11: Br8100)
+- Dataset 3: DLPFC donor Br5292, 4 sections (0–3), preprocessed separately
+- Dataset 4: *Drosophila* embryo E16-18h_a (Stereo-seq), 13 sections (0–12)
+
+The processed data are mapped to shared reference locations; the code for constructing the reference locations is in `process/grid.py`.
+
 
 ## Running
 
-Single-slice reconstruction:
+Create the folders for checkpoints and results before the first run:
+
+```bash
+mkdir -p ckpt/vae ckpt/diff ckpt/ode result
+```
+
+Single-slice reconstruction: set `dataset` and `split_type` at the top of `test_STODEDiff.py`; the ODE-stage batch size and iterations for each task are given in the comments. For Dataset 2, the sections of each donor are modeled as a separate trajectory, with donor identity as a condition (`model/donor_cond.py`).
 
 ```bash
 python test_STODEDiff.py
 ```
 
-Multi-slice reconstruction:
+Consecutive multi-slice reconstruction (Dataset 1):
 
 ```bash
 python test_STODEDiff_multiSlice.py

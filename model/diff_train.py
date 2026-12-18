@@ -40,7 +40,7 @@ def train_vae_scNode_SPCond(
                     # recon_obs = obs_decoder(latent_sample)
                     recon_obs = obs_decoder(latent_sample, coord)
                     # MSE reconstruction loss
-                    dim_reduction_loss = MSELoss(data, recon_obs) # 均值
+                    dim_reduction_loss = MSELoss(data, recon_obs) # mean
                     # KL div between latent dist and N(0, 1)
                     kl_div = (latent_std**2 + latent_mu**2 - 2*torch.log(latent_std + 1e-5)).mean()
                     kl_div = kl_div * kl_coeff
@@ -198,9 +198,9 @@ def normal_train_stDiff_oneV5SP(model,
             # loss = criterion(noise_pred, noise)
 
             loss = criterion(noise*(1-mask), noise_pred*(1-mask))
-            # 计算邻域loss（你可能要对xy坐标进行normalize，或者单位统一）
+            # neighborhood loss (not used)
             # spatial_loss = spatial_consistency_loss(xy=cond2, pred=noise_pred, scale=0.05)
-            # loss += spatial_loss * 0.5  # 调整权重
+            # loss += spatial_loss * 0.5  # weight
             # triplet_loss = compute_triplet_loss(noise_pred, cond2, 0.5, 512)
             # loss = loss + 0.5 * triplet_loss
             
@@ -244,7 +244,7 @@ def train_vae_SPCond(
                 # recon_obs = obs_decoder(latent_sample)
                 recon_obs = obs_decoder(latent_sample, coord)
                 # MSE reconstruction loss
-                dim_reduction_loss = MSELoss(data, recon_obs) # 均值
+                dim_reduction_loss = MSELoss(data, recon_obs) # mean
                 # KL div between latent dist and N(0, 1)
                 kl_div = (latent_std**2 + latent_mu**2 - 2*torch.log(latent_std + 1e-5)).mean()
                 kl_div = kl_div * kl_coeff
@@ -265,7 +265,7 @@ def diffusion_train(vae, train_cond_latent, device, diffusion_path, dataset, tra
     diffusion_step = 1500
     batch_size = 2048
 
-    # 数据加载和预处理
+    # data loading
     _, train_trainx_loader, test_trainx_loader, trainx_coord = load_data_spCond(train_x_adata, batch_size=vae_bs, threeD=threeD)
     train_x_latent = vae.encodeBatch(test_trainx_loader, device=device, eval=True)
     _, train_testx_loader, test_testx_loader, testx_coord = load_data_spCond(test_x_adata, batch_size=vae_bs, threeD=threeD)
@@ -389,25 +389,25 @@ def diffusion_impute(diffusion_model, vae, noise_data, labels1, gene_num = 256, 
         
     return imputation 
 
-# 定义从潜在表示重构原始数据的函数
+# decode gene expression from latent representations
 def reconstruct_from_latent_ae_spCond(vae, latent_representations, vae_coord, device, label_value = 1):
-    # vae.eval()  # 设置模型为评估模式
+    # vae.eval()  # evaluation mode
     latent_representations = torch.as_tensor(latent_representations, dtype=torch.float32, device = device)
     vae_coord = torch.as_tensor(vae_coord, dtype=torch.float32, device = device)
 
-    with torch.no_grad():  # 关闭梯度计算S
+    with torch.no_grad():  # no gradient computation
         reconstructed_data = vae.decoder(latent_representations, vae_coord)
     return reconstructed_data.cpu().numpy()
 
 
-# 定义从潜在表示重构原始数据的函数
+# decode gene expression from latent representations
 def reconstruct_from_latent_ae(vae, latent_representations, device, label_value = 1):
-    # vae.eval()  # 设置模型为评估模式
+    # vae.eval()  # evaluation mode
     latent_representations = torch.as_tensor(latent_representations, dtype=torch.float32, device = device)
 
     # label = torch.ones(latent_representations.shape[0])
     label = torch.full((latent_representations.shape[0],), label_value)
 
-    with torch.no_grad():  # 关闭梯度计算S
+    with torch.no_grad():  # no gradient computation
         reconstructed_data = vae.decoder(latent_representations)
     return reconstructed_data.cpu().numpy()

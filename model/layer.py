@@ -108,13 +108,13 @@ class LinearNetwithT(nn.Module):
         super().__init__()
         self.original_input_dim = input_dim
         
-        # 使用这个时间编码器
+        # time encoder
         self.timestep_embedder = TimestepEmbedder(
             hidden_size=hidden_size,
             frequency_embedding_size=time_embed_dim
         )
         
-        # 主网络：输入维度 = 基因数 + 时间编码的hidden_size
+        # main network: input dimension = number of genes + hidden size of the time encoding
         layer_list = []
         act_func = ACT_FUNC_MAP[act_name]
         
@@ -142,20 +142,20 @@ class LinearNetwithT(nn.Module):
     def forwardWithTime(self, t, data):
         batch_size = data.shape[0]
         
-        # 确保t是适当形状的张量
+        # make sure t has the right shape
         if not isinstance(t, torch.Tensor):
             t = torch.tensor([t], device=data.device)
         elif t.dim() == 0:
             t = t.unsqueeze(0)
         
-        # 如果所有细胞共享同一时间，扩展t
+        # expand t if all cells share the same time
         if t.numel() == 1:
             t = t.expand(batch_size)
         
-        # 获取时间编码
-        t_emb = self.timestep_embedder(t)  # 形状: (batch_size, hidden_size)
+        # time encoding
+        t_emb = self.timestep_embedder(t)  # shape: (batch_size, hidden_size)
         
-        # 拼接数据和时间编码
+        # concatenate data and time encoding
         combined = torch.cat([data, t_emb], dim=1)
         
         return self.net(combined)
@@ -177,14 +177,14 @@ class AdaLN(nn.Module):
 
     def forward(self, x, cond):
         """
-        x: (B, T, D) 或 (B, D)
-        cond: (B, cond_dim) — 可以是 [x, y] 或 [x, y, t]
+        x: (B, T, D) or (B, D)
+        cond: (B, cond_dim), [x, y] or [x, y, t]
         """
         x_norm = self.norm(x)
         cond_out = self.cond_mlp(cond)
         # cond_out = self.condEmbd(cond)
         gamma, beta = cond_out.chunk(2, dim=-1)
-        # 广播到和 x 形状一致
+        # broadcast to the shape of x
         while len(gamma.shape) < len(x.shape):
             gamma = gamma.unsqueeze(1)
             beta = beta.unsqueeze(1)
@@ -301,7 +301,7 @@ class LinearVAENetSPCond(nn.Module):
         if act_name not in ACT_FUNC_MAP:
             raise ValueError("The activation function should be one of {}.".format(ACT_FUNC_MAP.keys()))
         act_func = ACT_FUNC_MAP[act_name]
-        input_dim += 2 # 空间坐标
+        input_dim += 2 # spatial coordinates
         if threeD:
             input_dim += 1
         if latent_size_list is not None:

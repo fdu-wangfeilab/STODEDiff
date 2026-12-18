@@ -86,7 +86,7 @@ class diff_ODESP_time_model(nn.Module):
         #     num_cells = labels[i].shape[0]
         #     sampled_indices = np.random.choice(num_cells, size=first_latent_sample.shape[0], replace=(num_cells < first_latent_sample.shape[0]))
         #     selected.append(labels[i][sampled_indices])
-        #     selected_indices_list.append(sampled_indices)  # 记录下标
+        #     selected_indices_list.append(sampled_indices)  # record indices
         # selected = np.array(selected)  # shape: (time, batch_size, ...)
         # ------------------------------------
         selected_indices_list = []
@@ -115,7 +115,7 @@ class diff_ODESP_time_model(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -142,7 +142,7 @@ class diff_ODESP_time_model(nn.Module):
             num_timesteps=diffusion_step,
             beta_schedule='cosine'
         )
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4(
@@ -176,7 +176,7 @@ class diff_ODESP_time_model(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -204,7 +204,7 @@ class diff_ODESP_time_model(nn.Module):
             beta_schedule='cosine'
         )
         
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4SP(
@@ -268,7 +268,7 @@ class diff_ODESP_time_model(nn.Module):
         return first_latent_sample, latent_seq, recon_obs # NOTE: also return the list of latent variables
     def time_predict(self, first_tp_data, tps_to_predict, n_cells): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        细胞数目不等的情况
+        Case of different numbers of cells per section.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -295,7 +295,7 @@ class diff_ODESP_time_model(nn.Module):
 
     def time_predict_diff_num(self, traj_data, tps_to_predict, n_cells): # NOTE: use first_tp_data instead of first_tp_dist
             '''
-            细胞数目不等的情况
+            Case of different numbers of cells per section.
             Predicts at given timepoints.
             :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
             :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -575,7 +575,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
         #     num_cells = labels[i].shape[0]
         #     sampled_indices = np.random.choice(num_cells, size=first_latent_sample.shape[0], replace=(num_cells < first_latent_sample.shape[0]))
         #     selected.append(labels[i][sampled_indices])
-        #     selected_indices_list.append(sampled_indices)  # 记录下标
+        #     selected_indices_list.append(sampled_indices)  # record indices
         # selected = np.array(selected)  # shape: (time, batch_size, ...)
         # ------------------------------------
         selected_indices_list = []
@@ -607,7 +607,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -635,7 +635,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
             beta_schedule='cosine'
         )
         
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4SP(
@@ -668,7 +668,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
 
     def time_predict_diff_num(self, traj_data, tps_to_predict, n_cells): # NOTE: use first_tp_data instead of first_tp_dist
             '''
-            细胞数目不等的情况
+            Case of different numbers of cells per section.
             Predicts at given timepoints.
             :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
             :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -726,7 +726,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
 
     def time_predict_adj_time(self, traj_data, tps_to_predict, n_cells, labels, base_slice): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -757,7 +757,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
      
     def time_predict_adj_time_baseSlice(self, traj_data, tps_to_predict, n_cells, labels, base_slice, direction = "forward"): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -767,30 +767,30 @@ class diff_ODESP_VAESP_time_model(nn.Module):
         '''
         if direction == "forward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最前面
+            # reorder data so that base_slice comes first
             new_traj_data = [base_data] + traj_data[base_slice+1:]
             first_tp_data = new_traj_data[0]
             # tps_relative = [t - base_slice for t in tps_to_predict]
             # zero_idx = tps_relative.index(0)
             tps_relative = [t - 0 for t in tps_to_predict]
             zero_idx = tps_relative.index(base_slice)
-            # 重新排列时间序列：0在最前面
+            # reorder time points so that 0 comes first
             # new_tps_relative = [0] + tps_relative[zero_idx+1:]
             new_tps_relative = [base_slice] + tps_relative[zero_idx+1:]
             tps_to_predict = torch.FloatTensor(new_tps_relative)
         elif direction == "backward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最后面（反向时从后向前看）
+            # reorder data so that base_slice comes last (backward direction)
             new_traj_data = traj_data[:base_slice] + [base_data]
-            # 反转数据顺序，让最新的（base_slice）在最前面便于处理
+            # reverse the order so that base_slice comes first
             new_traj_data = list(reversed(new_traj_data))
             first_tp_data = new_traj_data[0]
-            # 计算相对时间（从base_slice向前看是负的时间）
+            # relative time (negative before base_slice)
             # tps_relative = [base_slice - t for t in tps_to_predict]
-            # 反转时间顺序，让0（base_slice）在最前面
+            # reverse the time order so that 0 (base_slice) comes first
             # tps_relative = list(reversed(tps_relative))
             tps_relative = list(reversed(tps_to_predict))
-            # 找到0的位置并确保它在最前面
+            # make sure time 0 comes first
             # zero_idx = tps_relative.index(0)
             zero_idx = tps_relative.index(base_slice)
             # new_tps_relative = [0] + tps_relative[zero_idx+1:] if zero_idx < len(tps_relative)-1 else [0]
@@ -816,7 +816,7 @@ class diff_ODESP_VAESP_time_model(nn.Module):
         return first_latent_sample, latent_seq, None, None
     def time_predict(self, traj_data, tps_to_predict, n_cells, labels): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        细胞数目不等的情况
+        Case of different numbers of cells per section.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1020,7 +1020,7 @@ class diff_ODESP_VAESP_time_model_randomStart(nn.Module):
             # selected = np.array([labels[i] for i in range(len(labels))])
             selected = torch.stack([labels[i] for i in range(len(labels))], dim =1 )
         # selected list[ batch * 3  ]
-        # labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) list拼接
+        # labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) concatenation
         # labels = torch.FloatTensor(labels)
         labels = selected.reshape(B * T, labels.shape[-1])  # (B*T, K)
         
@@ -1042,7 +1042,7 @@ class diff_ODESP_VAESP_time_model_randomStart(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -1070,7 +1070,7 @@ class diff_ODESP_VAESP_time_model_randomStart(nn.Module):
             beta_schedule='cosine'
         )
         
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4SP(
@@ -1104,7 +1104,7 @@ class diff_ODESP_VAESP_time_model_randomStart(nn.Module):
 
     def time_predict_adj_time(self, traj_data, tps_to_predict, n_cells, labels, base_slice): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1135,7 +1135,7 @@ class diff_ODESP_VAESP_time_model_randomStart(nn.Module):
      
     def time_predict(self, traj_data, tps_to_predict, n_cells, labels): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        细胞数目不等的情况
+        Case of different numbers of cells per section.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1285,18 +1285,18 @@ from torch.autograd import grad as torch_grad
 
 def compute_trace_of_jacobian(z, f_output):
     """
-    计算 Drift 网络 f 的雅可比矩阵的迹 (散度)
+    Trace of the Jacobian (divergence) of the drift network f.
     """
-    # 确保 z 需要梯度
+    # z requires gradients
     z.requires_grad_(True)
     
-    # 初始化迹 (散度) 列表
+    # list of diagonal elements
     trace_list = []
     
-    # 循环遍历 f_output 的每个分量 f_i
+    # loop over the components f_i of f_output
     for i in range(z.size(1)):
-        # 计算 f_i 关于 z 的偏导数 d(f_i)/d(z)
-        # 这里的 f_output[:, i] 是 f_i 的批次输出
+        # partial derivative d(f_i)/d(z)
+        # f_output[:, i] is the batch output of f_i
         grad_f_i_wrt_z = torch_grad(
             outputs=f_output[:, i].sum(),
             inputs=z,
@@ -1305,11 +1305,11 @@ def compute_trace_of_jacobian(z, f_output):
             allow_unused=True
         )[0]
         
-        # 提取 d(f_i)/d(z_i)
-        # 这就是雅可比矩阵的第 i 个对角线元素
+        # extract d(f_i)/d(z_i)
+        # i-th diagonal element of the Jacobian
         trace_list.append(grad_f_i_wrt_z[:, i])
         
-    # 将所有对角线元素求和，得到散度 (divergence)
+    # sum of the diagonal elements (divergence)
     divergence = torch.stack(trace_list, dim=1).sum(dim=1)
     
     return divergence
@@ -1376,7 +1376,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
             selected = torch.stack([labels[i] for i in range(len(labels))], dim =1 )
             # selected_indices_list = [np.arange(labels[i].shape[0]) for i in range(len(labels))]
         # selected list[ batch * 3  ]
-        # labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) list拼接
+        # labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) concatenation
         # labels = torch.FloatTensor(labels)
         # labels = selected.permute(1, 0, 2).contiguous()
         labels = selected.reshape(B * T, labels.shape[-1])  # (B*T, K)
@@ -1431,7 +1431,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
     #         selected = np.array([labels[i] for i in range(len(labels))])
     #         # selected_indices_list = [np.arange(labels[i].shape[0]) for i in range(len(labels))]
     #     # selected list[ batch * 3  ]
-    #     labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) list拼接
+    #     labels = np.concatenate(selected, axis=0) # shape: (T * B,  3) concatenation
     #     labels = torch.FloatTensor(labels)
         
     #     latent_value = latent_seq.reshape(B*T, self.latent_dim) # B*T K tensor
@@ -1452,7 +1452,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -1480,7 +1480,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
             beta_schedule='cosine'
         )
         
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4SP(
@@ -1514,7 +1514,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
 
     def time_predict_adj_time(self, traj_data, tps_to_predict, n_cells, labels, base_slice): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1544,7 +1544,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         return first_latent_sample, latent_seq, None, None
     def time_predict_adj_time_baseStart(self, traj_data, tps_to_predict, n_cells, labels, base_slice, direction = "forward"): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1554,30 +1554,30 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         '''
         if direction == "forward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最前面
+            # reorder data so that base_slice comes first
             new_traj_data = [base_data] + traj_data[base_slice+1:]
             
             first_tp_data = new_traj_data[0]
             tps_relative = [t - base_slice for t in tps_to_predict]
             zero_idx = tps_relative.index(0)
-            # 重新排列时间序列：0在最前面
+            # reorder time points so that 0 comes first
             new_tps_relative = [0] + tps_relative[zero_idx+1:]
             tps_to_predict = torch.FloatTensor(new_tps_relative)
         elif direction == "backward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最后面（反向时从后向前看）
+            # reorder data so that base_slice comes last (backward direction)
             new_traj_data = traj_data[:base_slice] + [base_data]
             
-            # 反转数据顺序，让最新的（base_slice）在最前面便于处理
+            # reverse the order so that base_slice comes first
             new_traj_data = list(reversed(new_traj_data))
             
-            # 计算相对时间（从base_slice向前看是负的时间）
+            # relative time (negative before base_slice)
             tps_relative = [base_slice - t for t in tps_to_predict]
             
-            # 反转时间顺序，让0（base_slice）在最前面
+            # reverse the time order so that 0 (base_slice) comes first
             tps_relative = list(reversed(tps_relative))
             
-            # 找到0的位置并确保它在最前面
+            # make sure time 0 comes first
             zero_idx = tps_relative.index(0)
             new_tps_relative = [0] + tps_relative[zero_idx+1:] if zero_idx < len(tps_relative)-1 else [0]
             
@@ -1597,7 +1597,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         return first_latent_sample, latent_seq, None, None
     def time_predict_adj_time_baseSlice(self, traj_data, tps_to_predict, n_cells, labels, base_slice, direction = "forward"): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1607,30 +1607,30 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         '''
         if direction == "forward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最前面
+            # reorder data so that base_slice comes first
             new_traj_data = [base_data] + traj_data[base_slice+1:]
             first_tp_data = new_traj_data[0]
             # tps_relative = [t - base_slice for t in tps_to_predict]
             # zero_idx = tps_relative.index(0)
             tps_relative = [t - 0 for t in tps_to_predict]
             zero_idx = tps_relative.index(base_slice)
-            # 重新排列时间序列：0在最前面
+            # reorder time points so that 0 comes first
             # new_tps_relative = [0] + tps_relative[zero_idx+1:]
             new_tps_relative = [base_slice] + tps_relative[zero_idx+1:]
             tps_to_predict = torch.FloatTensor(new_tps_relative)
         elif direction == "backward":
             base_data = traj_data[base_slice]
-            # 重新排列数据：base_slice在最后面（反向时从后向前看）
+            # reorder data so that base_slice comes last (backward direction)
             new_traj_data = traj_data[:base_slice] + [base_data]
-            # 反转数据顺序，让最新的（base_slice）在最前面便于处理
+            # reverse the order so that base_slice comes first
             new_traj_data = list(reversed(new_traj_data))
             first_tp_data = new_traj_data[0]
-            # 计算相对时间（从base_slice向前看是负的时间）
+            # relative time (negative before base_slice)
             # tps_relative = [t-base_slice for t in tps_to_predict]
-            # 反转时间顺序，让0（base_slice）在最前面
+            # reverse the time order so that 0 (base_slice) comes first
             # tps_relative = list(reversed(tps_relative))
             tps_relative = list(reversed(tps_to_predict))
-            # 找到0的位置并确保它在最前面
+            # make sure time 0 comes first
             # zero_idx = tps_relative.index(0)
             zero_idx = tps_relative.index(base_slice)
             # new_tps_relative = [0] + tps_relative[zero_idx+1:] if zero_idx < len(tps_relative)-1 else [0]
@@ -1649,7 +1649,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         return first_latent_sample, latent_seq, None, None 
     def time_predict(self, traj_data, tps_to_predict, n_cells, labels): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        细胞数目不等的情况
+        Case of different numbers of cells per section.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1828,13 +1828,13 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         # ------------------------------------
         selected_indices_list = []
         if batch_size is not None:
-            # labels 是 list of tensors
+            # labels is a list of tensors
             selected = torch.stack([labels[i][cell_idx] for i in range(len(labels))], dim=0)  # shape: (len(labels), batch_size)
         else:
             selected = torch.stack([labels[i] for i in range(len(labels))], dim=0)  # shape: (len(labels), n_cells_i)
 
             
-        # 合并成一维 tensor
+        # stack into one tensor
         # selected: tensor of shape [T, B, 3]
         T, B, C = selected.shape  # C=3
         labels = selected.reshape(T*B, C).float().to(first_tp_data.device)  # [T*B, 3]
@@ -1857,7 +1857,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
         # device = torch.device('cuda:2')
         # device = torch.device('cpu')
 
-        # 超参数设置
+        # hyperparameters
         # mask
         model = self.diff_decoder
         cell_num = noise_data.shape[0]
@@ -1885,7 +1885,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
             beta_schedule='cosine'
         )
         
-        # # 外推
+        # # extrapolation
         # test_cond1_latent = np.zeros_like(test_cond1_latent) 
 
         test_dataloader = get_data_loader_oneV4SP(
@@ -1919,7 +1919,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
 
     def time_predict_adj_time(self, traj_data, tps_to_predict, n_cells, labels, base_slice): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        预测切片根据base_slice作为基础， 而不是默认0
+        Prediction starts from base_slice instead of section 0.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.
@@ -1950,7 +1950,7 @@ class diff_ODESP_VAESP_time_model_baseStart(nn.Module):
      
     def time_predict(self, traj_data, tps_to_predict, n_cells, labels): # NOTE: use first_tp_data instead of first_tp_dist
         '''
-        细胞数目不等的情况
+        Case of different numbers of cells per section.
         Predicts at given timepoints.
         :param first_tp_data (torch.FloatTensor): Expression at the first timepoint.
         :param tps_to_predict (torch.FloatTensor): A list of timepoints to predict.

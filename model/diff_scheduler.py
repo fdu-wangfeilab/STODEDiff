@@ -185,21 +185,21 @@ class NoiseScheduler():
         eps = model_output
         alpha_bar = self.alphas_cumprod[t]
         alpha_bar_prev = self.alphas_cumprod_prev[t_pre]
-        sigma = ( # 关键 ddim中用到的sigma 可见ddim文章公式12 eta控制是0 ddim 还是1 ddpm
+        sigma = ( # sigma in DDIM (Eq. 12 of the DDIM paper); eta = 0 gives DDIM and eta = 1 gives DDPM
             eta
             * torch.sqrt((1 - alpha_bar_prev) / (1 - alpha_bar))
             * torch.sqrt(1 - alpha_bar / alpha_bar_prev)
         )
         # Equation 12.
         noise = torch.randn_like(sample)
-        mean_pred = ( # 公式12
+        mean_pred = ( # Eq. 12
             pred_original_sample * torch.sqrt(alpha_bar_prev)
             + torch.sqrt(1 - alpha_bar_prev - sigma ** 2) * eps
         )
         nonzero_mask = (
             (t != 0).float().view(-1, *([1] * (len(sample.shape) - 1)))
         )  # no noise when t == 0
-        pred_prev_sample = mean_pred + nonzero_mask * sigma * noise # nonzero这一项控制当t = 0 的时候不计算噪声了 t》=1时候是公式的计算结果
+        pred_prev_sample = mean_pred + nonzero_mask * sigma * noise # no noise is added at t = 0
         
         return pred_prev_sample  ,pred_original_sample  
     def add_noise(self, x_start, x_noise, timesteps):  # forward

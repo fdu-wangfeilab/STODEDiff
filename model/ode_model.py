@@ -229,18 +229,18 @@ def diffOdeSP_VAESP_time_Train_randomStart(
                 train_data, train_tps, batch_size=batch_size, labels = labels, cfg=cfg, w=w, start_idx = start_idx)
 
             encoder_latent_seq = []
-            for i in range(len(train_data)):  # 遍历训练数据中的每个元素
-                # 1. 获取当前数据的样本数量
+            for i in range(len(train_data)):  # loop over the training sections
+                # 1. number of locations in this section
                 each = train_data[i]
                 # selected_indices = selected_indices_list[i]
                 n_samples = each.shape[0]
                 
-                # 2. 生成所有可能的索引
+                # 2. all indices
                 all_indices = np.arange(n_samples)
                 
-                # 3. 随机选择一批索引
-                # replace=True表示允许重复采样(当n_samples < batch_size时)
-                # replace=False表示不允许重复采样(当n_samples >= batch_size时)
+                # 3. randomly select a batch of indices
+                # replace=True: sampling with replacement (n_samples < batch_size)
+                # replace=False: sampling without replacement (n_samples >= batch_size)
                 # selected_indices = np.random.choice(
                 #     all_indices, 
                 #     size=batch_size, 
@@ -248,32 +248,32 @@ def diffOdeSP_VAESP_time_Train_randomStart(
                 # )
                 selected_indices = latent_ode_model.model_index
                 
-                # 4. 从数据中选取对应的样本
+                # 4. select the corresponding locations
                 selected_samples = each[selected_indices, :]
                 # if i>=1:
                     # i=i+1
                 selected_labels = labels[i][selected_indices]
                 
-                # 5. 将选中的样本包装成列表(可能因为模型输入需要)
+                # 5. wrap as a list (model input)
                 input_data = [selected_samples]
                 input_labels = [selected_labels]
                 
-                # 6. 使用模型进行重构
+                # 6. reconstruction
                 reconstruction_output = latent_ode_model.diffReconstruct(input_data, input_labels, cfg, w)
                 
-                # 7. 提取需要的输出部分(取[0][0]可能表示获取主要输出)
+                # 7. take the output
                 latent_representation = reconstruction_output[0][0]
                 
-                # 8. 将结果添加到列表中
+                # 8. append to the list
                 encoder_latent_seq.append(latent_representation)
             # # -----
 
             t_data = [torch.FloatTensor(t).to(recon_obs.device) for t in train_data]
             # t_data = [torch.FloatTensor(t[latent_ode_model.model_index]).to(recon_obs.device) for t in train_data]
             ot_loss = torch.tensor(0.0, device=recon_obs.device)
-            # ot_loss = SinkhornLoss(t_data, recon_obs, blur=blur, scaling=scaling, batch_size=200) # TODO 改为一一对应呢
+            # ot_loss = SinkhornLoss(t_data, recon_obs, blur=blur, scaling=scaling, batch_size=200)
             
-            # 计算 MSE loss
+            # MSE loss
             true_obs = torch.stack([
                 timepoint[latent_ode_model.model_index, :].to(recon_obs.device) for timepoint in t_data
             ], dim=1)  # [batch_size, timepoints, genes
@@ -286,7 +286,7 @@ def diffOdeSP_VAESP_time_Train_randomStart(
             latent_mse_loss = F.mse_loss(latent_true, latent_seq) 
 
             vae_ot_loss = mse_loss
-            # Dynamic regularization: Difference between encoder latent and DE latent # encoder生成的latent和 ode生成的latent存在区别，这里是在校正这个
+            # Dynamic regularization: Difference between encoder latent and DE latent
             dynamic_reg = torch.tensor(0.0, device=recon_obs.device) 
             # dynamic_reg = SinkhornLoss(encoder_latent_seq, latent_seq, blur=blur, scaling=scaling, batch_size=None)
             # loss = 0
@@ -328,8 +328,8 @@ def diffOdeSP_VAESP_time_Train_baseStart(
         # start_idx = np.random.randint(0, len(train_tps) - 1)
         # start_idx = np.random.choice(baseStart)
         # start_tp = train_tps[start_idx]
-        # # 创建相对时间序列
-        # train_tps_relative = [i - start_tp for i in train_tps]  # 如: [-3, -2, -1, 0, 2, 3, 4]
+        # # relative time points
+        # train_tps_relative = [i - start_tp for i in train_tps]  # e.g. [-3, -2, -1, 0, 2, 3, 4]
         # zero_idx = train_tps_relative.index(0)
         
         # positive_indices = [i for i, t in enumerate(train_tps_relative) if t >= 0]
@@ -344,7 +344,7 @@ def diffOdeSP_VAESP_time_Train_baseStart(
         for t in epoch_pbar:
             optimizer.zero_grad()
 
-            # 随机选择起始点
+            # random start section
             # di = np.random.choice(["forward", "backward"])
             # di = np.random.choice(["backward"])
             di = np.random.choice(["forward"])
@@ -355,16 +355,16 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             start_tp = train_tps[start_idx]
             # cell_idx = np.random.choice(np.arange(train_data[0].shape[0]), size = batch_size, replace = (train_data[0].shape[0] < batch_size))
 
-            # 准备前向部分（从start_idx向后）
-            if (start_idx < len(train_tps) - 1 and di == "forward") or start_idx == 0:  # 如果不是最后一个点
-            # if (start_idx < len(train_tps) - 1) or start_idx == 0:  # 如果不是最后一个点
-                # 前向时间点
+            # forward part (from start_idx onwards)
+            if (start_idx < len(train_tps) - 1 and di == "forward") or start_idx == 0:  # if not the last point
+            # if (start_idx < len(train_tps) - 1) or start_idx == 0:  # if not the last point
+                # forward time points
                 forward_tps = train_tps[start_idx:]
-                # forward_tps_rel = [tp - start_tp for tp in forward_tps]  # 相对时间 [0, 1, 2, ...]
+                # forward_tps_rel = [tp - start_tp for tp in forward_tps]  # relative time [0, 1, 2, ...]
                 # forward_tps_tensor = torch.FloatTensor(forward_tps_rel)
                 forward_tps_tensor = torch.FloatTensor(forward_tps)
                 
-                # 前向数据
+                # forward data
                 forward_data = train_data[start_idx:]
                 forward_labels = labels[start_idx:]
 
@@ -372,17 +372,17 @@ def diffOdeSP_VAESP_time_Train_baseStart(
                 tmp_labels = forward_labels
                 tmp_tps = forward_tps
 
-            # # 准备后向部分（从start_idx向前）
-            # if (start_idx > 0 and di == "backward") or start_idx == len(train_tps)-1:  # 如果不是第一个点
-            # if (start_idx > 0) or start_idx == len(train_tps)-1:  # 如果不是第一个点
-            #     # 后向时间点（反向顺序）
-            #     # backward_tps = train_tps[:start_idx+1].flip(0)  # 反转，从start_idx向前到0
-            #     # backward_tps_rel = [tp - start_tp for tp in backward_tps]  # 相对时间 [0, -1, -2, ...]
+            # # backward part (before start_idx)
+            # if (start_idx > 0 and di == "backward") or start_idx == len(train_tps)-1:  # if not the first point
+            # if (start_idx > 0) or start_idx == len(train_tps)-1:  # if not the first point
+            #     # backward time points (reversed)
+            #     # backward_tps = train_tps[:start_idx+1].flip(0)  # reversed, from start_idx back to 0
+            #     # backward_tps_rel = [tp - start_tp for tp in backward_tps]  # relative time [0, -1, -2, ...]
             #     # backward_tps_tensor = torch.FloatTensor(backward_tps_rel)
             #     # backward_tps_tensor = torch.FloatTensor(backward_tps)
             #     backward_tps_tensor = forward_tps_tensor.flip(0)
                 
-            #     # 后向数据（同样反转）
+            #     # backward data (reversed)
             #     # backward_data = train_data[:start_idx+1][::-1]
             #     # backward_labels = labels[:start_idx+1].flip(0)
             #     backward_data = forward_data[::-1]
@@ -392,20 +392,20 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             #     tmp_labels =backward_labels 
                 # tmp_tps = backward_tps 
 
-            # 分别调用模型进行预测
+            # prediction
             recon_results = {}
             mse_loss_forward = None
             mse_loss_backward = None
             latent_mse_loss_forward = None
             latent_mse_loss_backward = None
 
-            # 前向预测
+            # forward prediction
             if (start_idx < len(train_tps) - 1 and di == "forward") or start_idx == 0:
             # if (start_idx < len(train_tps) - 1) or start_idx == 0:
                 recon_obs_forward, vae_recon_obs_forward, first_time_true_batch_forward, \
                 latent_seq_forward, selected_indices_list_forward, divergence = latent_ode_model(
                     forward_data, forward_tps_tensor, batch_size=batch_size, 
-                    # labels=forward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # 起始索引现在是0
+                    # labels=forward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # start index is 0
                     labels=forward_labels, cfg=cfg, w=w, start_idx=0
                 )
                 recon_results['forward'] = {
@@ -419,7 +419,7 @@ def diffOdeSP_VAESP_time_Train_baseStart(
                 }
                 # ======== forward latent ==============
                 encoder_latent_seq_forward = []
-                for i in range(len(forward_data)):  # 遍历训练数据中的每个元素
+                for i in range(len(forward_data)):  # loop over the training sections
                     each = forward_data[i]
                     n_samples = each.shape[0]
                     
@@ -433,22 +433,22 @@ def diffOdeSP_VAESP_time_Train_baseStart(
                     latent_representation = reconstruction_output[0][0]
                     encoder_latent_seq_forward.append(latent_representation)
                 t_data_forward = [torch.FloatTensor(t).to(recon_obs_forward.device) for t in forward_data]
-                # 计算 forward MSE loss
+                # forward MSE loss
                 true_obs_forward = torch.stack([
                     timepoint[latent_ode_model.model_index, :].to(recon_obs_forward.device) for timepoint in t_data_forward
                 ], dim=1)  # [batch_size, timepoints, genes
                 mse_loss_forward = F.mse_loss(recon_obs_forward, true_obs_forward)
-                # 计算 forward latent MSE loss
+                # forward latent MSE loss
                 latent_true_forward = torch.stack(encoder_latent_seq_forward, dim=1)
                 latent_mse_loss_forward = F.mse_loss(latent_true_forward, latent_seq_forward) 
 
-            # # 后向预测
+            # # backward prediction
             # if (start_idx > 0 and di == "backward") or start_idx == len(train_tps)-1:
             # if (start_idx > 0 ) or start_idx == len(train_tps)-1:
             #     recon_obs_backward, vae_recon_obs_backward, first_time_true_batch_backward, \
             #     latent_seq_backward, selected_indices_list_backward,divergence = latent_ode_model(
             #         backward_data, backward_tps_tensor, batch_size=batch_size, 
-            #         labels=backward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # 起始索引现在是0
+            #         labels=backward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # start index is 0
             #         # labels=backward_labels, cfg=cfg, w=w, start_idx=0
             #     )
             #     recon_results['backward'] = {
@@ -463,7 +463,7 @@ def diffOdeSP_VAESP_time_Train_baseStart(
                 
             #                     # ============== backward latent ==============
             #     encoder_latent_seq_backward = []
-            #     for i in range(len(backward_data)):  # 遍历训练数据中的每个元素
+            #     for i in range(len(backward_data)):  # loop over the training sections
             #         each = backward_data[i]
             #         n_samples = each.shape[0]
                     
@@ -477,16 +477,16 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             #         latent_representation = reconstruction_output[0][0]
             #         encoder_latent_seq_backward.append(latent_representation)
             #     t_data_backward = [torch.FloatTensor(t).to(recon_obs_backward.device) for t in backward_data]
-            #     # 计算 backward MSE loss
+            #     # backward MSE loss
             #     true_obs_backward = torch.stack([
             #         timepoint[latent_ode_model.model_index, :].to(recon_obs_backward.device) for timepoint in t_data_backward
             #     ], dim=1)  # [batch_size, timepoints, genes
             #     mse_loss_backward = F.mse_loss(recon_obs_backward, true_obs_backward)
-            #     # 计算 backward latent MSE loss
+            #     # backward latent MSE loss
             #     latent_true_backward = torch.stack(encoder_latent_seq_backward, dim=1)
             #     latent_mse_loss_backward = F.mse_loss(latent_true_backward, latent_seq_backward) 
 
-            # 合并结果
+            # combine results
             # combined_results = combine_predictions(recon_results, start_idx, len(train_tps))
             # if "forward" in recon_results:
                 # combined_results = recon_results['forward']
@@ -495,8 +495,8 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             # else: 
                 # continue
             
-            # recon_obs = combined_results['recon_obs']  # 获取重建观测
-            # latent_seq = combined_results['latent_seq']  # 获取潜在序列
+            # recon_obs = combined_results['recon_obs']  # reconstructed observations
+            # latent_seq = combined_results['latent_seq']  # latent sequence
             if "forward" in recon_results:
                 forward_recon_obs = recon_results['forward']['recon_obs']
                 forward_latent_seq = recon_results['forward']['latent_seq']
@@ -509,28 +509,28 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             #     train_data, train_tps, batch_size=batch_size, labels = labels, cfg=cfg, w=w, start_idx = 0)
 
             # encoder_latent_seq = []
-            # # for i in range(len(train_data)):  # 遍历训练数据中的每个元素
-            # for i in range(len(tmp_data)):  # 遍历训练数据中的每个元素
-            #     # 1. 获取当前数据的样本数量
+            # # for i in range(len(train_data)):  # loop over the training sections
+            # for i in range(len(tmp_data)):  # loop over the training sections
+            #     # 1. number of locations in this section
             #     # each = train_data[i]
             #     each = tmp_data[i]
             #     n_samples = each.shape[0]
                 
-            #     # 2. 生成所有可能的索引
+            #     # 2. all indices
             #     all_indices = np.arange(n_samples)
             #     selected_indices = latent_ode_model.model_index
-            #     # 4. 从数据中选取对应的样本
+            #     # 4. select the corresponding locations
             #     selected_samples = each[selected_indices, :]
             #     # selected_labels = labels[i][selected_indices]
             #     selected_labels = tmp_labels[i][selected_indices]
-            #     # 5. 将选中的样本包装成列表(可能因为模型输入需要)
+            #     # 5. wrap as a list (model input)
             #     input_data = [selected_samples]
             #     input_labels = [selected_labels]
-            #     # 6. 使用模型进行重构
+            #     # 6. reconstruction
             #     reconstruction_output = latent_ode_model.diffReconstruct(input_data, input_labels, cfg, w)
-            #     # 7. 提取需要的输出部分(取[0][0]可能表示获取主要输出)
+            #     # 7. take the output
             #     latent_representation = reconstruction_output[0][0]
-            #     # 8. 将结果添加到列表中
+            #     # 8. append to the list
             #     encoder_latent_seq.append(latent_representation)
 
             # # t_data = [torch.FloatTensor(t).to(recon_obs.device) for t in train_data]
@@ -542,7 +542,7 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             # ot_loss = torch.tensor(0.0, device=recon_obs_backward.device)
 
             # ============================= 
-            # lambda_trace = 1  # 正则化强度 (超参数)
+            # lambda_trace = 1  # regularization strength
             # loss_trace = torch.mean(divergence**2)
             # ot_loss = lambda_trace * loss_trace
             
@@ -589,7 +589,7 @@ def diffOdeSP_VAESP_time_Train_baseStart(
             
             
 
-            # # 计算 MSE loss
+            # # MSE loss
             # true_obs = torch.stack([
             #     timepoint[latent_ode_model.model_index, :].to(recon_obs.device) for timepoint in t_data
             # ], dim=1)  # [batch_size, timepoints, genes
@@ -635,7 +635,7 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
         for t in epoch_pbar:
             optimizer.zero_grad()
 
-            # 随机选择起始点
+            # random start section
             # di = np.random.choice(["forward", "backward"])
             # di = np.random.choice(["backward"])
             di = np.random.choice(["forward"])
@@ -645,13 +645,13 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
             # start_idx = np.random.randint(1, len(train_tps) - 1)
             start_tp = train_tps[start_idx]
 
-            # 准备前向部分（从start_idx向后）
-            if (start_idx < len(train_tps) - 1 and di == "forward") or start_idx == 0:  # 如果不是最后一个点
-            # if (start_idx < len(train_tps) - 1) or start_idx == 0:  # 如果不是最后一个点
-                # 前向时间点
+            # forward part (from start_idx onwards)
+            if (start_idx < len(train_tps) - 1 and di == "forward") or start_idx == 0:  # if not the last point
+            # if (start_idx < len(train_tps) - 1) or start_idx == 0:  # if not the last point
+                # forward time points
                 forward_tps = train_tps[start_idx:]
                 forward_tps_tensor = torch.FloatTensor(forward_tps)
-                # 前向数据
+                # forward data
                 forward_data = train_data[start_idx:]
                 forward_labels = labels[start_idx:]
 
@@ -662,13 +662,13 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
                 recon_obs_forward, vae_recon_obs_forward, first_time_true_batch_forward, \
                 latent_seq_forward, selected_indices_list_forward, divergence = latent_ode_model_forward(
                     forward_data, forward_tps_tensor, batch_size=batch_size, 
-                    # labels=forward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # 起始索引现在是0
+                    # labels=forward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # start index is 0
                     labels=forward_labels, cfg=cfg, w=w, start_idx=0
                 )
 
                 # ======== forward latent ==============
                 encoder_latent_seq_forward = []
-                for i in range(len(forward_data)):  # 遍历训练数据中的每个元素
+                for i in range(len(forward_data)):  # loop over the training sections
                     each = forward_data[i]
                     n_samples = each.shape[0]
                     
@@ -682,12 +682,12 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
                     latent_representation = reconstruction_output[0][0]
                     encoder_latent_seq_forward.append(latent_representation)
                 t_data_forward = [torch.FloatTensor(t).to(recon_obs_forward.device) for t in forward_data]
-                # 计算 forward MSE loss
+                # forward MSE loss
                 true_obs_forward = torch.stack([
                     timepoint[latent_ode_model_forward.model_index, :].to(recon_obs_forward.device) for timepoint in t_data_forward
                 ], dim=1)  # [batch_size, timepoints, genes
                 mse_loss_forward = F.mse_loss(recon_obs_forward, true_obs_forward)
-                # 计算 forward latent MSE loss
+                # forward latent MSE loss
                 latent_true_forward = torch.stack(encoder_latent_seq_forward, dim=1)
                 latent_mse_loss_forward = F.mse_loss(latent_true_forward, latent_seq_forward) 
 
@@ -714,26 +714,26 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
     #         start_idx = np.random.randint(1, len(train_tps))
     #         start_tp = train_tps[start_idx]
 
-    #         # # 准备后向部分（从start_idx向前）
-    #         if (start_idx > 0 and di == "backward") or start_idx == len(train_tps)-1:  # 如果不是第一个点
-    #             # 后向时间点（反向顺序）
-    #             backward_tps = train_tps[:start_idx+1].flip(0)  # 反转，从start_idx向前到0
+    #         # # backward part (before start_idx)
+    #         if (start_idx > 0 and di == "backward") or start_idx == len(train_tps)-1:  # if not the first point
+    #             # backward time points (reversed)
+    #             backward_tps = train_tps[:start_idx+1].flip(0)  # reversed, from start_idx back to 0
     #             backward_tps_tensor = torch.FloatTensor(backward_tps)
                 
-    #             # 后向数据（同样反转）
+    #             # backward data (reversed)
     #             backward_data = train_data[:start_idx+1][::-1]
     #             backward_labels = labels[:start_idx+1].flip(0)
 
     #             recon_obs_backward, vae_recon_obs_backward, first_time_true_batch_backward, \
     #             latent_seq_backward, selected_indices_list_backward,divergence = latent_ode_model_backward(
     #                 backward_data, backward_tps_tensor, batch_size=batch_size, 
-    #                 # labels=backward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # 起始索引现在是0
+    #                 # labels=backward_labels, cfg=cfg, w=w, start_idx=0, cell_idx = cell_idx  # start index is 0
     #                 labels=backward_labels, cfg=cfg, w=w, start_idx=0
     #             )
                 
     #             # ============== backward latent ==============
     #             encoder_latent_seq_backward = []
-    #             for i in range(len(backward_data)):  # 遍历训练数据中的每个元素
+    #             for i in range(len(backward_data)):  # loop over the training sections
     #                 each = backward_data[i]
     #                 n_samples = each.shape[0]
                     
@@ -746,12 +746,12 @@ def diffOdeSP_VAESP_time_Train_baseStart_2model(
     #                 latent_representation = reconstruction_output[0][0]
     #                 encoder_latent_seq_backward.append(latent_representation)
     #             t_data_backward = [torch.FloatTensor(t).to(recon_obs_backward.device) for t in backward_data]
-    #             # 计算 backward MSE loss
+    #             # backward MSE loss
     #             true_obs_backward = torch.stack([
     #                 timepoint[latent_ode_model_backward.model_index, :].to(recon_obs_backward.device) for timepoint in t_data_backward
     #             ], dim=1)  # [batch_size, timepoints, genes
     #             mse_loss_backward = F.mse_loss(recon_obs_backward, true_obs_backward)
-    #             # 计算 backward latent MSE loss
+    #             # backward latent MSE loss
     #             latent_true_backward = torch.stack(encoder_latent_seq_backward, dim=1)
     #             latent_mse_loss_backward = F.mse_loss(latent_true_backward, latent_seq_backward) 
 
@@ -798,7 +798,7 @@ def diffOdeSP_VAESP_time_Predict(latent_ode_model, traj_data, tps, n_cells, labe
 
 def diffOdeSP_VAESP_time_baseSlice_Predict(latent_ode_model, traj_data, tps, n_cells, labels, base_slice):
     '''
-    base_slice作为基准，预测其他结果
+    Prediction from base_slice.
     '''
     latent_ode_model.eval()
     with torch.no_grad():
@@ -807,7 +807,7 @@ def diffOdeSP_VAESP_time_baseSlice_Predict(latent_ode_model, traj_data, tps, n_c
 
 def diffOdeSP_VAESP_time_baseSlice_Predict_v2(latent_ode_model, traj_data, tps, n_cells, labels, base_slice, direction = "forward"):
     '''
-    base_slice作为基准，预测其他结果
+    Prediction from base_slice.
     '''
     latent_ode_model.eval()
     with torch.no_grad():
@@ -816,7 +816,7 @@ def diffOdeSP_VAESP_time_baseSlice_Predict_v2(latent_ode_model, traj_data, tps, 
 
 def diffOdeSP_VAESP_time_baseSlice_Predict_baseStart(latent_ode_model, traj_data, tps, n_cells, labels, base_slice):
     '''
-    base_slice作为基准，预测其他结果
+    Prediction from base_slice.
     '''
     latent_ode_model.eval()
     with torch.no_grad():

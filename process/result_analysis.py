@@ -96,7 +96,7 @@ def get_N_clusters(adata, n_cluster, cluster_method='louvain', range_min=0, rang
     this_step = 0
     this_min = float(range_min)
     this_max = float(range_max)
-    # 处理数据
+    # data
     sc.tl.pca(adata)
     sc.pp.neighbors(adata, n_pcs=30, n_neighbors=30)
 
@@ -121,31 +121,31 @@ def get_N_clusters(adata, n_cluster, cluster_method='louvain', range_min=0, rang
     return adata
 
 
-# 画图
+# plot
 def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_slice, labels, device, save_path=None):
     '''
-    vae : VAE模型
-    data : 原始数据
-    spatial : 原始数据空间坐标
-    test_index : 测试集的索引
-    imputation : 预测的细胞表达矩阵
-    dataset : 数据集序号
-    combined_adata : 所有切片对应细胞的表达矩阵
-    remove_slice : 需要去除的切片
-    labels : 细胞对应的标签
+    vae : VAE model
+    data : measured data
+    spatial : spatial coordinates of the measured data
+    test_index : indices of the test set
+    imputation : predicted expression matrix
+    dataset : dataset index
+    combined_adata : expression matrix of all sections
+    remove_slice : held-out sections
+    labels : labels of the locations
     '''
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     anndata_list = []
     for i in range(data.shape[0]):
-        # 取出当前切片的数据，形状为 [269, 160]
+        # data of the current section
         # if i == 5: continue
         slice_data = data[i, test_index, :]
         slice_spatial = spatial[i, test_index, :]
         
-        # 创建 anndata 对象
+        # create AnnData
         adata = ad.AnnData(slice_data)
         
-        # 创建 obs 数据，记录当前切片的下标
+        # obs with the section index
         # adata.obs['slice'] = np.repeat(i*2, slice_data.shape[0])
         adata.obs['slice'] = np.repeat(i, slice_data.shape[0])
         adata.obs['batch'] = np.repeat(1, slice_data.shape[0]) 
@@ -153,7 +153,7 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
         adata.obs['slice'] = adata.obs['slice'].astype('category')
         adata.obsm['spatial'] = slice_spatial
         
-        # 将 anndata 对象添加到列表中
+        # append to the list
         anndata_list.append(adata)
     combined_adata = ad.concat(anndata_list, axis=0)
     # combined_adata = combined_adata[combined_adata.obs['slice'].isin(uslice)].copy()
@@ -187,7 +187,7 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
         true_data_adata.X = None
         true_data_adata.X = dense_data
     if np.isnan(true_data_adata.X).any() or np.isinf(true_data_adata.X).any():
-        print("修复数据中的 NaN/inf...")
+        print("Replacing NaN/inf in the data...")
         tmp_data = np.nan_to_num(true_data_adata.X)
         true_data_adata.X = None
         true_data_adata.X = tmp_data
@@ -210,7 +210,7 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
         true2_data_adata.X = None
         true2_data_adata.X = dense_data
     if np.isnan(true2_data_adata.X).any() or np.isinf(true2_data_adata.X).any():
-        print("修复数据中的 NaN/inf...")
+        print("Replacing NaN/inf in the data...")
         tmp_data = np.nan_to_num(true2_data_adata.X)
         true2_data_adata.X = None
         true2_data_adata.X = tmp_data
@@ -242,8 +242,8 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
         pred_data_adata.X = None
         pred_data_adata.X = dense_data
     if np.isnan(pred_data_adata.X).any() or np.isinf(pred_data_adata.X).any():
-        print("修复数据中的 NaN/inf...")
-        tmp_data =  np.nan_to_num(pred_data_adata.X)  # 自动替换 NaN/inf
+        print("Replacing NaN/inf in the data...")
+        tmp_data =  np.nan_to_num(pred_data_adata.X)  # replace NaN/inf
         pred_data_adata.X = None
         pred_data_adata.X = tmp_data
     sc.pp.neighbors(pred_data_adata, n_neighbors=50,use_rep='X')
@@ -254,12 +254,12 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
 
     print("new latent umap...")
     # true_vae_adata, train_true_loader, test_true_loader = load_data(dataset, combined_adata.copy(), 'batch', min_features=0, min_cells=0, processed=False)
-    # latent = vae.encodeBatch(test_true_loader, device, eval=eval)  # 生成 latent 表示，latent 的 shape 为 (n_cells, latent_dim)
-    # # 保留原来的时间点信息
+    # latent = vae.encodeBatch(test_true_loader, device, eval=eval)  # latent representations, shape (n_cells, latent_dim)
+    # # keep the time points
     # time_points = combined_adata.obs['slice'].values
-    # # 创建新的 AnnData 对象，将 latent 表示作为新的表达矩阵
+    # # AnnData with the latent representations
     # true_data_adata = ad.AnnData(X=latent)
-    # # 将时间点添加到 obs 中
+    # # add the time points to obs
     # true_data_adata.obs['slice'] = time_points
     # sc.pp.pca(true_data_adata)
     # sc.pp.neighbors(true_data_adata, n_neighbors=30,use_rep='X_pca')
@@ -294,13 +294,13 @@ def plot_umap_result(vae, data, spatial, test_index,imputation, dataset, remove_
     # cell_tps = combined_adata.obs['slice']
     # n_tps = len(np.unique(cell_tps))
     # traj_data = [torch.FloatTensor(data[np.where(cell_tps == t)[0], :]) for t in range(0, n_tps)]
-    # true_data = [each.detach().numpy() for each in traj_data] #
+    # true_data = [each.detach().numpy() for each in traj_data]
     # # for i, tp in enumerate(umap_slice):
-    # #     # 获取该时间点的所有 cell 的索引
+    # #     # indices of the locations at this time point
     # #     indices = combined_adata.obs.index.get_indexer_for(combined_adata.obs[combined_adata.obs['slice'] == tp].index)
-    # #     # 将对应的 train_x_latent 数据填入矩阵中
+    # #     # fill in train_x_latent
     # #     true_data.append(true_data_array[indices]) # 12 true cell num 2000
-    # true_cell_tps = np.concatenate([np.repeat(t, each.shape[0]) for t, each in enumerate(true_data)]) # (38731, )(每个cell的tp)
+    # true_cell_tps = np.concatenate([np.repeat(t, each.shape[0]) for t, each in enumerate(true_data)]) # (38731, )(time point of each location)
     # pred_cell_tps = np.concatenate([np.repeat(t, imputation[t].shape[0]) for t in range(imputation.shape[0])]) #(24000, ) 0-11*2000 !!!!
     # # reorder_pred_data = [reconstruct_from_latent_ae(vae, imputation[t], device) for t in range(imputation.shape[0])] # 12 2000cell 2000gene
     # reorder_pred_data = [reconstruct_from_latent_vae_scNode(vae, imputation[t], device) for t in range(imputation.shape[0])] # 12 2000cell 2000gene
@@ -339,12 +339,12 @@ def plot_spatial_embedding(adata, pred_data, spatial_key,show_gene,filter=False,
 
     adata1_coord.X = X_interp
     sc.set_figure_params(dpi=80, figsize=(3, 3))
-    # 可视化插值结果
+    # visualize the interpolation results
     sc.pl.embedding(adata1_coord, basis=spatial_key, color=show_gene, show=False)
-    plt.savefig(save_path, bbox_inches='tight')  # 你自己的路径
+    plt.savefig(save_path, bbox_inches='tight')  # output path
 
 
-# 画图ode_latent和vae_latent
+# plot ode_latent and vae_latent
 def plot_ode_latent_umap(latent, n_tps , traj_data = None, vae1 = None):
     # latent umap
     pred_latent = []
@@ -408,7 +408,7 @@ def repair_data(adata):
         adata.X = None
         adata.X = dense_data
     if np.isnan(adata.X).any() or np.isinf(adata.X).any():
-        print("修复数据中的 NaN/inf...")
+        print("Replacing NaN/inf in the data...")
         tmp_data = np.nan_to_num(adata.X)
         adata.X = None
         adata.X = tmp_data
@@ -690,7 +690,7 @@ class CalculateMeteics:
 
     #     tmp_adata2.obs['class'] = tmp_adata1.obs['leiden']
         
-    #     # tmp_adata2 = get_N_clusters(cpy_x, 23, 'leiden') # merfish-mop 23类别
+    #     # tmp_adata2 = get_N_clusters(cpy_x, 23, 'leiden')
     #     # tmp_adata2.obs['class'] = adata_spatial2.obs['subclass_label']
         
     #     ari = clustering_metrics(tmp_adata2, 'class', 'leiden', "ARI")
@@ -764,7 +764,7 @@ def CalDataMetric(Data, outdir, data_spatial_array, test_genes, PATH):
             CM = CalculateMeteics(data_spatial_array, test_genes, impute_count_file = impute_count_file, prefix = prefix, metric = metric)
             CM.compute_all()
 
-            # 计算中位数
+            # median
             median = []
             for j in ['_gene','_cell']:
             # j = '_gene'
@@ -773,7 +773,7 @@ def CalDataMetric(Data, outdir, data_spatial_array, test_genes, PATH):
                 for m in metric:
                     median.append(np.nanmedian(tmp[m]))
             median = pd.DataFrame([median], columns=metrics)
-            # 聚类指标
+            # clustering metrics
             # clu = pd.read_csv(prefix + '_cluster' + '_Metrics.txt', sep='\t', index_col=0)
             # median = pd.concat([median, clu], axis=1)
             medians = pd.concat([medians, median], axis=0)
@@ -787,96 +787,96 @@ def CalDataMetric(Data, outdir, data_spatial_array, test_genes, PATH):
 
 def extract_marker_stats(data_spatial_array, top_n, txt_file, PATH, output_file="marker_result.txt"):
     """
-    从空间转录组数据和结果文件中提取 marker 基因的 SPCC/PCC/COS，并计算中位数
+    Extract the SPCC/PCC/COS of marker genes from the metric file and compute their median.
     ----------
-    data_spatial_array : AnnData 或 pandas.DataFrame
-        空间转录组表达矩阵，行是 cell，列是 gene
+    data_spatial_array : AnnData or pandas.DataFrame
+        expression matrix (locations x genes)
     genelist : list
-        待查询的基因列表
+        genes to query
     txt_file : str
-        存放 SPCC/PCC/COS 的 txt 文件路径
+        path of the txt file with SPCC/PCC/COS
     output_file : str
-        输出结果保存的路径
+        output path
     """
     
     sc.pp.scale(data_spatial_array, max_value=10)
     sc.tl.pca(data_spatial_array, svd_solver='arpack')
     sc.pp.neighbors(data_spatial_array, n_neighbors=10, n_pcs=40)
 
-    sc.tl.leiden(data_spatial_array, resolution=0.5)   # 分辨率可以调
+    sc.tl.leiden(data_spatial_array, resolution=0.5)   # resolution
     # sc.pl.umap(data_spatial_array, color=['leiden'])
 
-    sc.tl.rank_genes_groups(data_spatial_array, groupby='leiden', method='wilcoxon') # 获取差异表达
+    sc.tl.rank_genes_groups(data_spatial_array, groupby='leiden', method='wilcoxon') # differential expression
     sc.pl.rank_genes_groups(data_spatial_array, n_genes=20, sharey=False)
 
     marker_df = sc.get.rank_genes_groups_df(data_spatial_array, group=None)
-    # 取每个 group top_n genes
+    # top_n genes of each group
     top_markers = marker_df.groupby("group").head(top_n)["names"].unique().tolist()
     
-    print(f"总共找到 {len(top_markers)} 个 marker 基因")
+    print(f"{len(top_markers)} marker genes found")
 
 
-    # 读取 txt 文件
+    # read the txt file
     # df = pd.read_csv(PATH + txt_file, sep="\t")
     df = pd.read_csv(os.path.join(PATH, txt_file), sep="\t")
-    df = df.fillna(0)  # 空值填 0
+    df = df.fillna(0)  # fill missing values with 0
 
-    # 筛选基因
+    # select genes
     top_markers_upper = [g.upper() for g in top_markers]
-    df.iloc[:,0] = df.iloc[:,0].str.upper()  # txt 文件的基因名
+    df.iloc[:,0] = df.iloc[:,0].str.upper()  # gene names in the txt file
     df_selected = df[df.iloc[:,0].isin(top_markers_upper)]
-    df_selected = df_selected.set_index(df.columns[0])  # 设置基因名为索引
+    df_selected = df_selected.set_index(df.columns[0])  # gene names as index
 
-    # 计算中位数
+    # median
     medians = df_selected[["SPCC", "PCC", "COS"]].median()
     medians.name = "Median"
-    # 计算平均数
+    # mean
     means = df_selected[["SPCC", "PCC", "COS"]].mean()
     means.name = "Mean"
 
-    # 合并结果
+    # combine results
     # result = pd.concat([df_selected, medians.to_frame().T])
-    # 复制原始筛选结果
+    # copy the selected results
     result = df_selected[["SPCC","PCC","COS"]].copy()
 
-    # 添加中位数和平均数两行
+    # append the median and mean rows
     result.loc["Median"] = medians
     result.loc["Mean"] = means
 
-    # 保存
+    # save
     result.to_csv(PATH + output_file, sep="\t")
 
-    print(f"结果已保存到 {output_file}")
+    print(f"Results saved to {output_file}")
     return result
 
 def CalDataMetric_multiSlice(Data, outdir, data_spatial_array_list, test_genes, slice_ids, PATH, method_prefix):
     """
-    通用多切片指标计算函数
+    Metrics for multiple reconstructed sections.
     
-    参数说明：
+    Parameters
     ----------
     Data : str
-        子目录名称，如 "test101_vaesp_spCond_test3-4..."
+        name of the result folder
     outdir : str
-        结果输出路径
+        output path
     data_spatial_array_list : list
-        与 slice_ids 顺序对应的原始空间表达矩阵
+        measured expression matrices, in the order of slice_ids
     test_genes : list
-        要评估的基因列表
+        genes to evaluate
     slice_ids : list[int]
-        切片编号列表
+        section indices
     PATH : str
-        根路径
+        root path
     method_prefix : str
-        方法前缀，用于匹配文件名，如 "diffusion"、"stage" 等
+        method prefix in the file names, e.g. "diffusion"
     
-    文件命名规则：
+    File names:
     ----------
     {method_prefix}_impute_slice{slice_id}.csv
     """
-    print(f"\n🧮 [CalDataMetric_multiSlice] 正在计算 {len(slice_ids)} 个切片的指标（方法：{method_prefix}）...\n")
+    print(f"\n[CalDataMetric_multiSlice] computing metrics for {len(slice_ids)} sections (method: {method_prefix})...\n")
 
-    all_medians = []  # 存放每个切片的中位数结果
+    all_medians = []  # median results of each section
 
     for i, (slice_id, data_spatial_array) in enumerate(zip(slice_ids, data_spatial_array_list)):
         print(f"=== Slice {slice_id} ({i+1}/{len(slice_ids)}) ===")
@@ -884,12 +884,12 @@ def CalDataMetric_multiSlice(Data, outdir, data_spatial_array_list, test_genes, 
         slice_outdir = os.path.join(outdir, f"slice_{slice_id}")
         os.makedirs(slice_outdir, exist_ok=True)
 
-        # 通用拼接规则
+        # file name
         impute_count_file = f"{method_prefix}_impute_slice{slice_id}.csv"
         impute_count_file_path = os.path.join(PATH, Data, impute_count_file)
 
         if not os.path.exists(impute_count_file_path):
-            print(f"⚠️ Slice {slice_id}: 未找到文件 {impute_count_file}，跳过。")
+            print(f"Slice {slice_id}: file {impute_count_file} not found, skipped.")
             continue
 
         metrics = ['SPCC(gene)', 'PCC(gene)', 'Cosine(gene)',
@@ -900,7 +900,7 @@ def CalDataMetric_multiSlice(Data, outdir, data_spatial_array_list, test_genes, 
         prefix_path = os.path.join(slice_outdir, prefix)
         methods = [prefix]
 
-        print(f"→ 正在计算 Slice {slice_id} 指标...")
+        print(f"Computing metrics for slice {slice_id}...")
         CM = CalculateMeteics(
             data_spatial_array, test_genes,
             impute_count_file=impute_count_file_path,
@@ -908,7 +908,7 @@ def CalDataMetric_multiSlice(Data, outdir, data_spatial_array_list, test_genes, 
         )
         CM.compute_all()
 
-        # 读取指标文件并取中位数
+        # read the metric file and take the median
         median = []
         for j in ['_gene', '_cell']:
             tmp = pd.read_csv(prefix_path + j + '_Metrics.txt', sep='\t', index_col=0)
@@ -921,37 +921,37 @@ def CalDataMetric_multiSlice(Data, outdir, data_spatial_array_list, test_genes, 
         medians["slice"] = slice_id
         all_medians.append(medians)
 
-    # 汇总所有切片结果
+    # combine the results of all sections
     if all_medians:
         final_df = pd.concat(all_medians)
         final_df.to_csv(os.path.join(outdir, f"final_result_allSlices_{method_prefix}.csv"), sep=',')
-        print(f"\n✅ 所有切片的结果已汇总至：{outdir}/final_result_allSlices_{method_prefix}.csv")
+        print(f"\nResults of all sections saved to {outdir}/final_result_allSlices_{method_prefix}.csv")
     else:
-        print("⚠️ 未生成任何结果文件。")
+        print("No result file was generated.")
 
 def extract_marker_stats_multiSlice(data_spatial_array_list, slice_ids, PATH, method_prefix, top_n=20):
     """
-    多切片版本：从每个切片的空间转录组数据和对应的指标文件中提取 marker 基因的 SPCC/PCC/COS，并计算中位数和均值。
+    Multi-section version: extract the SPCC/PCC/COS of marker genes for each section and compute their median and mean.
     
-    参数
+    Parameters
     ------
     data_spatial_array_list : list[AnnData]
-        每个切片对应的 AnnData 对象（与 slice_ids 顺序一致）
+        AnnData of each section (in the order of slice_ids)
     slice_ids : list[int]
-        每个切片的编号
+        section indices
     PATH : str
-        指标文件的根目录（例如上个函数 outdir 的路径）
+        root folder of the metric files (outdir of the previous function)
     method_prefix : str
-        方法前缀（如 "diffusion", "stage"）
+        method prefix (e.g. "diffusion")
     top_n : int, default=20
-        每个 cluster 取前多少个 marker 基因
+        number of marker genes per cluster
 
-    输出
+    Output
     ------
-    对每个切片，生成：
+    for each section:
         PATH/slice_{id}/marker_result.txt
     """
-    print(f"\n🎯 [extract_marker_stats_multiSlice] 开始处理 {len(slice_ids)} 个切片（方法：{method_prefix}）...\n")
+    print(f"\n[extract_marker_stats_multiSlice] processing {len(slice_ids)} sections (method: {method_prefix})...\n")
 
     for i, (slice_id, adata) in enumerate(zip(slice_ids, data_spatial_array_list)):
         print(f"=== Slice {slice_id} ({i+1}/{len(slice_ids)}) ===")
@@ -961,13 +961,13 @@ def extract_marker_stats_multiSlice(data_spatial_array_list, slice_ids, PATH, me
 
         metrics_file = os.path.join(slice_dir, f"{method_prefix}_slice{slice_id}_gene_Metrics.txt")
         if not os.path.exists(metrics_file):
-            print(f"⚠️ 未找到 {metrics_file}，跳过该切片。")
+            print(f"{metrics_file} not found, section skipped.")
             continue
 
         output_file = os.path.join(slice_dir, "marker_result.txt")
 
-        # ===== 1️⃣ 计算 marker 基因 =====
-        print(f"→ 计算 slice {slice_id} 的 marker 基因...")
+        # marker genes
+        print(f"Computing marker genes of slice {slice_id}...")
         sc.pp.scale(adata, max_value=10)
         sc.tl.pca(adata, svd_solver='arpack')
         sc.pp.neighbors(adata, n_neighbors=10, n_pcs=40)
@@ -976,9 +976,9 @@ def extract_marker_stats_multiSlice(data_spatial_array_list, slice_ids, PATH, me
 
         marker_df = sc.get.rank_genes_groups_df(adata, group=None)
         top_markers = marker_df.groupby("group").head(top_n)["names"].unique().tolist()
-        print(f"   共获得 {len(top_markers)} 个 marker 基因")
+        print(f"   {len(top_markers)} marker genes")
 
-        # ===== 2️⃣ 读取指标文件 =====
+        # read the metric file
         df = pd.read_csv(metrics_file, sep="\t")
         df = df.fillna(0)
         df.iloc[:, 0] = df.iloc[:, 0].astype(str).str.upper()
@@ -988,10 +988,10 @@ def extract_marker_stats_multiSlice(data_spatial_array_list, slice_ids, PATH, me
         df_selected = df_selected.set_index(df.columns[0])
 
         if df_selected.empty:
-            print(f"⚠️ Slice {slice_id}: 在指标文件中未找到匹配的 marker 基因，跳过。")
+            print(f"Slice {slice_id}: no marker gene found in the metric file, skipped.")
             continue
 
-        # ===== 3️⃣ 计算统计量 =====
+        # statistics
         medians = df_selected[["SPCC", "PCC", "COS"]].median()
         medians.name = "Median"
         means = df_selected[["SPCC", "PCC", "COS"]].mean()
@@ -1001,8 +1001,8 @@ def extract_marker_stats_multiSlice(data_spatial_array_list, slice_ids, PATH, me
         result.loc["Median"] = medians
         result.loc["Mean"] = means
 
-        # ===== 4️⃣ 保存结果 =====
+        # save the results
         result.to_csv(output_file, sep="\t")
-        print(f"✅ slice {slice_id} marker 结果已保存到: {output_file}\n")
+        print(f"Marker results of slice {slice_id} saved to {output_file}\n")
 
-    print("🎉 所有切片 marker 基因提取完成！")
+    print("Marker genes of all sections done.")

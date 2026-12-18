@@ -111,14 +111,14 @@ def load_show_gene(dataset):
 dataset_path = "dataset"
 
 def load_time_data(dataset):
-    if dataset == 1: # 标准切片
+    if dataset == 1: # processed data mapped to shared reference locations
         adata = sc.read_h5ad(f'{dataset_path}/Data1_processed.h5ad')
 
         adata.obs['slice_index'] = adata.obs['slice']
         
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # 归一化坐标到 [0, 1] 范围
+        coord = coord / coord_sf  # scale coordinates to [0, 1]
         adata.obsm['spatial'] = coord
         adata.obsm['coord'] = coord
 
@@ -134,7 +134,7 @@ def load_time_data(dataset):
 
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # 归一化坐标到 [0, 1] 范围
+        coord = coord / coord_sf  # scale coordinates to [0, 1]
         adata.obsm['spatial'] = coord
 
         adata.obs['batch'] = 1
@@ -147,7 +147,7 @@ def load_time_data(dataset):
         
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # 归一化坐标到 [0, 1] 范围
+        coord = coord / coord_sf  # scale coordinates to [0, 1]
         adata.obsm['spatial'] = coord
         adata.obsm['coord'] = adata.obsm['spatial']
 
@@ -161,7 +161,7 @@ def load_time_data(dataset):
 
         coord = adata.obsm['spatial'][:,:2]
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # 归一化坐标到 [0, 1] 范围
+        coord = coord / coord_sf  # scale coordinates to [0, 1]
         adata.obsm['spatial'] = coord
 
         adata.obs['batch'] = 1
@@ -213,40 +213,40 @@ def load_remove_slice(dataset, split_type):
 
 def load_data_spCond(adata,  batch_size=128, threeD=False):
     '''
-    加载 AnnData 并生成 (data, coord) 格式的 DataLoader，用于 VAE 训练。
+    Build DataLoaders of (expression, condition) from an AnnData object for VAE training.
     
-    参数:
-        dataset (str): 数据集名称（仅用于标识）
-        adata (AnnData): 输入的 AnnData 对象（包含 .X 和 .obsm['spatial']）
-        min_features (int): 最少基因数过滤
-        min_cells (int): 最少细胞数过滤
-        batch_size (int): 批量大小
+    Parameters:
+        dataset (str): dataset name
+        adata (AnnData): input AnnData (.X and .obsm['spatial'])
+        min_features (int): not used
+        min_cells (int): not used
+        batch_size (int): batch size
 
-    返回:
-        adata (AnnData): 最终用于训练的数据
-        train_loader (DataLoader): 随机打乱的训练 DataLoader
-        test_loader (DataLoader): 顺序加载的测试 DataLoader
+    Returns:
+        adata (AnnData): input data
+        train_loader (DataLoader): shuffled DataLoader
+        test_loader (DataLoader): DataLoader without shuffling
     '''
 
-    # 表达值 X 和坐标 coord
+    # expression X and coordinates coord
     X = adata.X
     if not isinstance(X, np.ndarray):
         X = X.toarray()
     X_tensor = torch.tensor(X, dtype=torch.float32)
     
-    coord = adata.obsm['spatial'] # 加载数据的时候做了处理
+    coord = adata.obsm['spatial'] # already scaled when loading the data
     # coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-    # coord = coord / coord_sf  # 归一化坐标到 [0, 1] 范围
+    # coord = coord / coord_sf  # scale coordinates to [0, 1]
     if threeD:
         z = adata.obs['slice'].astype(float).values.reshape(-1, 1)
-        coord = np.hstack([coord, z])  # 将 z 坐标添加
+        coord = np.hstack([coord, z])  # append the section index
         
     coord_tensor = torch.tensor(coord, dtype=torch.float32)
 
-    # 拼接数据集
+    # dataset
     dataset = TensorDataset(X_tensor, coord_tensor)
 
-    # 构造两个 DataLoader：train（打乱）、test（不打乱）
+    # two DataLoaders: shuffled (train) and not shuffled (test)
     train_loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
     test_loader = DataLoader(dataset, batch_size=batch_size, shuffle=False)
 

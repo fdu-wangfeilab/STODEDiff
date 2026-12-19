@@ -102,7 +102,7 @@ def load_time_data(dataset):
         
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # scale coordinates to [0, 1]
+        coord = coord / coord_sf  # divide by the largest coordinate value
         adata.obsm['spatial'] = coord
         adata.obsm['coord'] = coord
 
@@ -118,7 +118,7 @@ def load_time_data(dataset):
 
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # scale coordinates to [0, 1]
+        coord = coord / coord_sf  # divide by the largest coordinate value
         adata.obsm['spatial'] = coord
 
         adata.obs['batch'] = 1
@@ -131,7 +131,7 @@ def load_time_data(dataset):
         
         coord = adata.obsm['spatial']
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # scale coordinates to [0, 1]
+        coord = coord / coord_sf  # divide by the largest coordinate value
         adata.obsm['spatial'] = coord
         adata.obsm['coord'] = adata.obsm['spatial']
 
@@ -145,7 +145,7 @@ def load_time_data(dataset):
 
         coord = adata.obsm['spatial'][:,:2]
         coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-        coord = coord / coord_sf  # scale coordinates to [0, 1]
+        coord = coord / coord_sf  # divide by the largest coordinate value
         adata.obsm['spatial'] = coord
 
         adata.obs['batch'] = 1
@@ -245,6 +245,9 @@ def sliceSplitInd(data_name, split_type):
         elif split_type == "one_forecasting":
             train_slices = [0, 1, 2, 3, 4, 5,6]
             test_slices = [7] 
+        elif split_type == "three_forecasting":
+            train_slices = [0, 1, 2, 3, 4]
+            test_slices = [5, 6, 7]
         elif split_type == "two_interpolation":
             train_slices = [0,  1,2, 5,6,7 ]
             test_slices = [3,4]

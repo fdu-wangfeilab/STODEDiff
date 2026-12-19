@@ -20,7 +20,7 @@ from model.ode_model import *
 # ******** preprocess ********
 dataset = 1
 split_type = 'three_interpolation'
-# split_type = 'one_forecasting'
+# split_type = 'three_forecasting'
 
 adata ,x_dim, num_slices= load_time_data(dataset)
 remove_slice = load_remove_slice(dataset, split_type)
@@ -37,12 +37,13 @@ data_spatial_array_list = []
 test_x_adata_origin_list = []
 
 for slice_idx in remove_slice:
-    print(f'=== Loading slice {slice_idx} ===')
+    print(f'=== Loading and preprocessing slice {slice_idx} ===')
 
-    # measured expression of the held-out section (the processed data are already normalized and log-transformed)
+    # measured expression of the held-out section
     adata_slice = combined_adata[combined_adata.obs['slice'] == slice_idx].copy()
     test_x_adata_origin_list.append(adata_slice)
-    X_dense = adata_slice.X.toarray() if sp.issparse(adata_slice.X) else adata_slice.X
+    adata_processed = preprocessing_rna(dataset, adata_slice.copy(), min_features=0, min_cells=0)
+    X_dense = adata_processed.X.toarray() if sp.issparse(adata_processed.X) else adata_processed.X
     data_spatial_array_list.append(X_dense)
 
 gene_names = train_x_adata1.var_names
@@ -92,8 +93,8 @@ vae = VAE_SPCond(
     obs_decoder=obs_decoder
 )
 vae_ckpt_path = "ckpt/vae/"
-# vae_ckpt = "test101_inter3-5_250-256.pth"
-vae_ckpt = "test101_infer5-7_250-256.pth"
+vae_ckpt = "test101_inter3-5_250-256.pth"
+# vae_ckpt = "test101_infer5-7_250-256.pth"
 
 
 vae_path = vae_ckpt_path + vae_ckpt
@@ -145,8 +146,8 @@ vae2 = VAE_SPCond(
     latent_encoder=latent_encoder,
     obs_decoder=obs_decoder
 )
-# vae2_ckpt = "test101_inter3-5_250-256-128.pth"
-vae2_ckpt = "test101_infer5-7_250-256-128.pth"
+vae2_ckpt = "test101_inter3-5_250-256-128.pth"
+# vae2_ckpt = "test101_infer5-7_250-256-128.pth"
 
 vae2_path = vae_ckpt_path + vae2_ckpt
 train_vae_SPCond(train_vae_loader, vae2, device, pretrain_iters, pretrain_lr, kl_coeff=0.0, path2=vae2_path)
@@ -189,8 +190,13 @@ pretrain_iters, pretrain_lr, latent_coeff, epochs, iters, \
     batch_size, lr, act_name, n_sim_cells, latent_dim, drift_latent_size, enc_latent_list, dec_latent_list = get_diffOde_arguments(data_name, split_type)
 
 # ODE-stage settings for Dataset 1
+# Consecutive interpolation
 batch_size = 1024
 iters = 1000
+
+# Consecutive extrapolation
+# batch_size = 1024
+# iters = 500
 
 # Diffusion pre-training
 train_x_adata1 = ann_data[~ann_data.obs['slice'].isin(slices_to_remove)].copy()
@@ -202,8 +208,8 @@ coords1 = [
 coords1 = torch.FloatTensor(coords1) # shape: (n_cells, 3)
 spatials_list_tensor = torch.FloatTensor(spatials_list)
 
-# Data ="test101_inter3-5_2000-256-128_diffusion"
-Data ="test101_infer5-7_2000-256-128_diffusion"
+Data ="test101_inter3-5_2000-256-128_diffusion"
+# Data ="test101_infer5-7_2000-256-128_diffusion"
 
 
 train_ode_data, diffusion_model = diffusion_train(vae2, train_cond_latent, device, Data, dataset, train_x_adata1, test_x_adata1, vae_bs, threeD, latent_dim)
@@ -216,8 +222,8 @@ latent_ode_model = constructdiff_OdeSP_VAESP_time_Model_randomStart(
     ode_method="euler", diffusion_model = diffusion_model, vae_model = vae2, device = device
 )
 
-# doc = "test101_inter3-5_2000-256-128_ode"
-doc = "test101_infer5-7_2000-256-128_ode(bs1024_it500)" 
+doc = "test101_inter3-5_2000-256-128_ode"
+# doc = "test101_infer5-7_2000-256-128_ode(bs1024_it500)"
 
 save_path = 'ckpt/ode/' + doc + '/'
 if not os.path.exists(save_path):
@@ -239,8 +245,8 @@ latent, all_recon_obs = diffOdeSP_VAESP_time_Predict(latent_ode_model, traj_data
 
 
 
-# Data = 'test101_vaesp_spCond_test3-5test_1110relu_2000-256-128_vae_diffusion(bs2048)_ode(bs1024_iter1000)_cfg_from0slice_diffRecon'
-Data = 'test101_vaesp_spCond_test5-7test_117relu_2000-256-128_vae_diffusion(bs2048)_ode(bs1024_iter500)_cfg_from0slice_diffRecon_new_forward'  
+Data = 'test101_vaesp_spCond_test3-5test_1110relu_2000-256-128_vae_diffusion(bs2048)_ode(bs1024_iter1000)_cfg_from0slice_diffRecon'
+# Data = 'test101_vaesp_spCond_test5-7test_117relu_2000-256-128_vae_diffusion(bs2048)_ode(bs1024_iter500)_cfg_from0slice_diffRecon_new_forward'
 
 outdir = 'result/' + Data + '/'
 if not os.path.exists(outdir):

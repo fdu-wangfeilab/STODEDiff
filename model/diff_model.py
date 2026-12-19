@@ -25,7 +25,7 @@ def timestep_embedding(timesteps, dim):
     half = dim // 2
     freqs = torch.exp(-torch.log(torch.tensor(10000.0)) * torch.arange(0, half, dtype=torch.float32) / half).to(timesteps.device)
     args = timesteps.float().unsqueeze(1) * freqs.unsqueeze(0)
-    emb = torch.cat([torch.cos(args), torch.sin(args)], dim=1)
+    emb = torch.cat([torch.sin(args), torch.cos(args)], dim=1)
     if dim % 2 == 1:
         emb = F.pad(emb, (0,1))
     return emb

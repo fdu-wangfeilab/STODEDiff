@@ -32,40 +32,7 @@ def timestep_embedding(timesteps, dim):
 
 
 # ----------------- FiLM -----------------
-class FiLM(nn.Module):
-    def __init__(self, cond_dim, model_dim):
-        super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(cond_dim, model_dim*2),
-            nn.SiLU(),
-            nn.Linear(model_dim*2, model_dim*2)
-        )
-    def forward(self, x, cond):
-        # x: (B, L, D), cond: (B, cond_dim)
-        gamma_beta = self.net(cond)
-        gamma, beta = gamma_beta.chunk(2, dim=-1)
-        gamma = gamma.unsqueeze(1)
-        beta  = beta.unsqueeze(1)
-        return x * (1 + gamma) + beta
-
-
 # ----------------- Condition -> tokens -----------------
-class ConditionToTokens(nn.Module):
-    def __init__(self, cond_dim, n_tokens, token_dim):
-        super().__init__()
-        self.n_tokens = n_tokens
-        self.proj = nn.Sequential(
-            nn.Linear(cond_dim, token_dim * n_tokens),
-            nn.SiLU(),
-            nn.Linear(token_dim * n_tokens, token_dim * n_tokens)
-        )
-    def forward(self, cond):
-        B = cond.shape[0]
-        out = self.proj(cond).view(B, self.n_tokens, -1)
-        return out
-
-
-
 ACT_FUNC_MAP = {
     'relu': nn.ReLU(),
     'tanh': nn.Tanh(),
@@ -129,11 +96,6 @@ class VAE_SPCond(nn.Module):
         latent_mean, latent_std = self.encoder(data, coord)
         z = self._sampleGaussian(latent_mean, latent_std)
         return z
-    def decode(self, data):
-        recon_obs = self.decoder(data)
-        return recon_obs
-    
-        
     def encodeBatch(
             self, 
             dataloader, 
@@ -169,7 +131,6 @@ class VAE_SPCond(nn.Module):
             self.eval()
         else:
             self.train()
-        # indices = np.zeros(dataloader.dataset.shape[0])
         indices = np.zeros(len(dataloader.dataset))
         if out == 'latent':
             output = np.zeros((len(dataloader.dataset), self.latent_dim))
@@ -184,10 +145,6 @@ class VAE_SPCond(nn.Module):
                 output[start_idx:end_idx] = z.detach().cpu().numpy()
                 indices[start_idx:end_idx] = np.arange(start_idx, end_idx)
                 start_idx = end_idx
-                # z = torch.clamp(z, -1, 1)
-                # idx = idx.detach().cpu().numpy()
-                # output[idx] = z.detach().cpu().numpy()
-                # indices[idx] = idx
 
         if return_idx:
             return output, indices
@@ -302,7 +259,6 @@ class Cell_Unet_SP(nn.Module):
             nn.LayerNorm(hidden_num[0])
         )
         self.cond_dim = 512
-        # self.cond_dim = 6144#2048
         self.xy_embed = nn.Sequential(
             # nn.Linear(40, hidden_num[0]),  # positional encoding -> hidden_num[0]
             nn.Linear(60, hidden_num[0]),  # positional encoding -> hidden_num[0]
@@ -312,7 +268,6 @@ class Cell_Unet_SP(nn.Module):
         )
         self.pos_emb = nn.Sequential(
             nn.Linear(2, input_dim),  # output dimension equals that of z
-            # nn.SiLU()
         )
         self.final_cond_map = nn.Sequential(
             nn.Linear(hidden_num[0] * 3, hidden_num[0]),
@@ -329,11 +284,7 @@ class Cell_Unet_SP(nn.Module):
         self.layers.append(ResidualBlock(input_dim, hidden_num[0], hidden_num[0]))
         self.attn_blocks.append(SelfAttention(hidden_num[0]))
         self.se_blocks.append(SEBlock(hidden_num[0]))
-        # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=3))  # AdaLN for input layer
-        # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=2))  # AdaLN for input layer
         self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=self.cond_dim))  # AdaLN for input layer
-        # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=40))  # AdaLN for input layer
-        # self.adalns.append(AdaLN(hidden_dim=hidden_num[0], cond_dim=latent_dim))  # AdaLN for input layer
         self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[0]))  # conditioning layer
 
 
@@ -341,11 +292,7 @@ class Cell_Unet_SP(nn.Module):
             self.layers.append(ResidualBlock(hidden_num[i], hidden_num[i+1], hidden_num[0]))  
             self.attn_blocks.append(SelfAttention(hidden_num[i+1]))
             self.se_blocks.append(SEBlock(hidden_num[i+1]))
-            # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=3))  # AdaLN for middle layers
-            # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=2))  # AdaLN for middle layers
             self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=self.cond_dim))  # AdaLN for middle layers
-            # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=40))  # AdaLN for middle layers
-            # self.adalns.append(AdaLN(hidden_dim=hidden_num[i+1], cond_dim=latent_dim))  # AdaLN for middle layers
             self.cond_layers.append(nn.Linear(hidden_num[0], hidden_num[i+1]))  # conditioning layer
   
         self.reverse_layers = nn.ModuleList()  
@@ -358,11 +305,7 @@ class Cell_Unet_SP(nn.Module):
             self.reverse_layers.append(ResidualBlock(hidden_num[i+1], hidden_num[i], hidden_num[0]))  
             self.reverse_attn.append(SelfAttention(hidden_num[i]))
             self.reverse_se.append(SEBlock(hidden_num[i]))
-            # self.reverse_adalns.append(AdaLN(hidden_dim=hidden_num[i], cond_dim=3))  # AdaLN for reverse layers
-            # self.reverse_adalns.append(AdaLN(hidden_dim=hidden_num[i], cond_dim=2))  # AdaLN for reverse layers
             self.reverse_adalns.append(AdaLN(hidden_dim=hidden_num[i], cond_dim=self.cond_dim))  # AdaLN for reverse layers
-            # self.reverse_adalns.append(AdaLN(hidden_dim=hidden_num[i], cond_dim=40))  # AdaLN for reverse layers
-            # self.reverse_adalns.append(AdaLN(hidden_dim=hidden_num[i], cond_dim=latent_dim))  # AdaLN for reverse layers
             self.reverse_cond_layers.append(nn.Linear(hidden_num[0], hidden_num[i]))
   
         self.out1 = nn.Linear(hidden_num[0], int(hidden_num[1]*2))  
@@ -390,143 +333,25 @@ class Cell_Unet_SP(nn.Module):
             y2 = maybe_drop_cond(y2, drop_prob=p1)
         if y2 is not None:
             y2 = y2.to(self.device).float()
-            # y2 = self.fourier(y2)
             y2 = positional_encoding(y2, B=10)
             y2_emb = self.xy_embed(y2)
-            # y2 = y2.to(self.device).int() # using
-            # y2_emb = self.class_embed(y2) # using
-            # emb = emb + y2_emb  # condition added to the time embedding
         else :
             y2_emb = torch.zeros((x_input.shape[0], self.hidden_num[0]), device=self.device)
-            # y2_emb = torch.zeros((x_input.shape[0], 40), device=self.device)
         x = x_input.float()  
-        # x += self.pos_emb(y2)
   
         # Forward pass with history saving  
         history = []  
-        # for layer in self.layers:  
-        #     x = layer(x, emb)  
-        #     history.append(x)  
         for layer, attn, se, adaln in zip(self.layers, self.attn_blocks, self.se_blocks, self.adalns):
-        # for layer, attn, se in zip(self.layers, self.attn_blocks, self.se_blocks):
             x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
-            # x = adaln(x, y2)
             x = adaln(x, y2_emb)
-            # x = adaln(x, y)
             history.append(x)
         
         history.pop()
   
         # Reverse pass with skip connections  
-        # for layer in self.reverse_layers:  
-        #     x = layer(x, emb)  
-        #     x = x + history.pop()  # Skip connection  
         for layer, attn, se ,adaln in zip(self.reverse_layers, self.reverse_attn, self.reverse_se, self.reverse_adalns):
-        # for layer, attn, se  in zip(self.reverse_layers, self.reverse_attn, self.reverse_se):
             x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
-            # x = adaln(x, y2)
             x = adaln(x, y2_emb)
-            # x = adaln(x, y)
-            x = x + history.pop()
-  
-        x = self.out1(x)  
-        x = self.norm_out(x)
-        x = self.act(x)  
-        x = self.out2(x)  
-        return x  
-    def forward2(self, x_input, t, y=None, y2 = None,condi_flag = None, **kwargs):  
-        t = t.to(self.device)
-        x_input = x_input.to(self.device)
-        emb = self.time_embedding(t)  
-        if y is not None:
-            y = y.to(self.device).float()
-            y_emb = self.cond_embed(y)  # [B, hidden_dim]
-            emb = emb + y_emb  # condition added to the time embedding
-        if y2 is not None:
-        #     # y2 = y2.to(self.device).float()
-            y2 = y2.to(self.device).int()
-        #     y2_emb = self.class_embed(y2)
-        #     emb = emb + y2_emb  # condition added to the time embedding
-        x = x_input.float()  
-  
-        # Forward pass with history saving  
-        history = []  
-        # for layer in self.layers:  
-        #     x = layer(x, emb)  
-        #     history.append(x)  
-        for layer, attn, se, adaln, cond_layer in zip(self.layers, self.attn_blocks, self.se_blocks, self.adalns, self.cond_layers):
-            x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
-            # x = adaln(x, y2)
-            tmp_cond = self.class_embed(y2)
-            tmp_cond = cond_layer(tmp_cond)
-            x = adaln(x, tmp_cond)
-            history.append(x)
-        
-        history.pop()
-  
-        # Reverse pass with skip connections  
-        # for layer in self.reverse_layers:  
-        #     x = layer(x, emb)  
-        #     x = x + history.pop()  # Skip connection  
-        for layer, attn, se ,adaln, cond_layer in zip(self.reverse_layers, self.reverse_attn, self.reverse_se, self.reverse_adalns, self.reverse_cond_layers):
-            x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
-            # x = adaln(x, y2)
-            tmp_cond = self.class_embed(y2)
-            tmp_cond = cond_layer(tmp_cond)
-            x = adaln(x, tmp_cond)
-            x = x + history.pop()
-  
-        x = self.out1(x)  
-        x = self.norm_out(x)
-        x = self.act(x)  
-        x = self.out2(x)  
-        return x  
-
-    def forward3(self, x_input, t, y=None, y2 = None,condi_flag = None, **kwargs):  
-        t = t.to(self.device)
-        x_input = x_input.to(self.device)
-        t_emb = self.time_embedding(t)  
-        if y is not None:
-            y = y.to(self.device).float()
-            y_emb = self.cond_embed(y)  # [B, hidden_dim]
-            # emb = emb + y_emb  # condition added to the time embedding
-        if y2 is not None:
-            y2 = y2.to(self.device).float()
-            y2_emb = self.xy_embed(y2)
-            # emb = emb + y2_emb  # condition added to the time embedding
-        emb_concat = torch.cat([t_emb, y_emb, y2_emb], dim=-1) 
-        emb = self.final_cond_map(emb_concat)
-        x = x_input.float()  
-  
-        # Forward pass with history saving  
-        history = []  
-        # for layer in self.layers:  
-        #     x = layer(x, emb)  
-        #     history.append(x)  
-        for layer, attn, se in zip(self.layers, self.attn_blocks, self.se_blocks):
-            x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
-            history.append(x)
-        
-        history.pop()
-  
-        # Reverse pass with skip connections  
-        # for layer in self.reverse_layers:  
-        #     x = layer(x, emb)  
-        #     x = x + history.pop()  # Skip connection  
-        for layer, attn, se in zip(self.reverse_layers, self.reverse_attn, self.reverse_se):
-            x = layer(x, emb)
-            # x = attn(x)
-            # x = se(x)
             x = x + history.pop()
   
         x = self.out1(x)  

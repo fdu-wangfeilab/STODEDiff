@@ -52,10 +52,8 @@ def preprocessing_rna(
     if n_top_features is None: n_top_features = 2000
     if target_sum is None: target_sum = 10000
 
-    # adata.layers['count'] = adata.X.copy()
     
     if log: log.info('Preprocessing')
-    # if not issparse(adata.X):
     if type(adata.X) != csr.csr_matrix and (not backed) and (not adata.isbacked):
         adata.X = scipy.sparse.csr_matrix(adata.X)
     
@@ -65,10 +63,8 @@ def preprocessing_rna(
         #             if not str(gene).startswith(tuple(['ERCC', 'MT-', 'mt-']))]]
     
     if log: log.info('Filtering cells')
-    # sc.pp.filter_cells(adata, min_genes=min_features)
     
     if log: log.info('Filtering features')
-    # sc.pp.filter_genes(adata, min_cells=min_cells)
 
     if log: log.info('Normalizing total per cell')
     if data == 1:
@@ -79,21 +75,9 @@ def preprocessing_rna(
         sc.pp.log1p(adata)
     
     adata.raw = adata # keep the normalized and log1p transformed data as raw gene expression for differential expression analysis
-    # data = adata.X.toarray()
-    # data = data * 2 - 1
-    # adata.X = None
-    # adata.X = scipy.sparse.csr_matrix(data, shape=adata.shape, dtype=np.float32)
 
-    # if log: log.info('Finding variable features')
-    # if type(n_top_features) == int and n_top_features>0:
-    #     sc.pp.highly_variable_genes(adata, n_top_genes=n_top_features, batch_key='batch') #, inplace=False, subset=True)
-    #     adata = adata[:, adata.var.highly_variable].copy()
-    # elif type(n_top_features) != int:
-    #     adata = reindex(adata, n_top_features)
         
     if log: log.info('Batch specific maxabs scaling')
-    # adata = batch_scale(adata, chunk_size=chunk_size)
-    # adata.X = MaxAbsScaler().fit_transform(adata.X)
     if log: log.info('Processed dataset shape: {}'.format(adata.shape))
     return adata
 
@@ -196,9 +180,9 @@ def load_remove_slice(dataset, split_type):
             remove_slice = []
     elif dataset == 2:
         if split_type == 'one_interpolation':
-            remove_slice = [6]
+            remove_slice = [6]     # Br5595, Slice 2 (151671)
         elif split_type == 'one_forecasting':
-            remove_slice = [11]    
+            remove_slice = [11]    # Br8100, Slice 3 (151676)
     elif dataset == 3:
         if split_type == 'one_interpolation':
             remove_slice = [2]
@@ -235,8 +219,6 @@ def load_data_spCond(adata,  batch_size=128, threeD=False):
     X_tensor = torch.tensor(X, dtype=torch.float32)
     
     coord = adata.obsm['spatial'] # already scaled when loading the data
-    # coord_sf =  max(max(coord[:, 0]), max(coord[:, 1]))
-    # coord = coord / coord_sf  # scale coordinates to [0, 1]
     if threeD:
         z = adata.obs['slice'].astype(float).values.reshape(-1, 1)
         coord = np.hstack([coord, z])  # append the section index
@@ -318,18 +300,6 @@ def splitBySpec(traj_data, train_slices, test_slices):
     test_data = [traj_data[t] for t in test_slices]
     return train_data, test_data
 
-def get_vae_arguments(x_dim):
-    n_genes = x_dim
-    latent_enc_act = "relu"
-    latent_dim = 128 #100(oldbest)#200
-    enc_latent_list = None
-    # enc_latent_list = [latent_dim, latent_dim] # DP forcast
-    dec_latent_list = None
-    # dec_latent_list = [latent_dim]
-    pretrain_iters = 100 # 100(oldbest)
-    pretrain_lr = 1e-3#4e-5#1e-3(oldbest)
-    return n_genes,latent_enc_act,latent_dim,enc_latent_list,dec_latent_list,pretrain_iters,pretrain_lr
-
 def get_diffOde_arguments(data_name, split_type = None):
     pretrain_iters = 200
     pretrain_lr = 1e-3
@@ -380,7 +350,6 @@ def get_data_loader_oneV4SP(
                     ):
     
         dataset = TensorDataset(data_ary, cond1, cond2)
-        # generator = torch.Generator(device='cpu')
         return DataLoader(
                 dataset, batch_size=batch_size, shuffle=is_shuffle, drop_last=False ) 
 

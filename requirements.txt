@@ -12,7 +12,6 @@ filelock==3.16.1
 fonttools==4.57.0
 frozenlist==1.5.0
 fsspec==2025.3.0
-geomloss==0.2.6
 get-annotations==0.1.2
 greenlet==3.1.1
 h5py==3.11.0

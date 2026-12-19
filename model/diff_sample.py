@@ -8,17 +8,11 @@ def model_sample_stDiff_oneV4SP(model, device, dataloader, total_sample, time, i
     for   (x, cond, cond2)  in dataloader: 
         x = x.float().to(device)
         cond = cond.float().to(device)
-        # cond2 = cond2.long().to(device)
         cond2 = cond2.float().to(device)
         t = torch.from_numpy(np.repeat(time, x.shape[0])).long().to(device)
-        # celltype = celltype.to(device)
         if not is_condi:
-            # print(cond.device)
-            # print(total_sample.device)
             n = model(total_sample[i:i+len(x)], t , cond,None, condi_flag=condi_flag) 
         else:
-            # print(cond.device)
-            # print(total_sample.device)
             n = model(total_sample[i:i+len(x)], t,cond, cond2, condi_flag=condi_flag) 
         noise.append(n)
         i = i+len(x)
@@ -32,10 +26,8 @@ def model_sample_stDiff_oneV5SP(model, device, dataloader, total_sample, time, i
     for   (x, cond, cond2)  in dataloader: 
         x = x.float().to(device)
         cond = cond.float().to(device)
-        # cond2 = cond2.long().to(device)
         cond2 = cond2.float().to(device)
         t = torch.from_numpy(np.repeat(time, x.shape[0])).long().to(device)
-        # celltype = celltype.to(device)
         if not is_condi:
             n = model(total_sample[i:i+len(x)], t , cond, None,condi_flag=condi_flag) 
         else:
@@ -82,24 +74,16 @@ def ddim_sample_stDiffV4SP(model,
     Returns:
         _type_: recon_x
     """
-    # model.eval()
     x_t = torch.randn(sample_shape[0], sample_shape[1]).to(device)
     timesteps = list(range(num_step))[::-1]  
     mask = torch.tensor(mask).to(device)
     gt = torch.tensor(gt).to(device)
     x_t =  x_t * (1 - mask) + gt * mask
     
-    # print(timesteps)
     sample_steps = sample_steps
 
     # step size for skipping diffusion steps
     jump = num_step // sample_steps
-    # timesteps = np.arange(0, num_step, jump)
-    # # print(timesteps)
-    # timesteps = np.flipud(timesteps)
-    # if 0 not in timesteps:
-    #     timesteps = np.concatenate((timesteps.astype(np.int64), [0]))
-    # print(timesteps)
     
     timesteps = np.arange(0, num_step, (jump)) + 1
     timesteps = np.flipud(np.concatenate(([0], timesteps)))
@@ -108,13 +92,9 @@ def ddim_sample_stDiffV4SP(model,
     if sample_intermediate:
         timesteps = timesteps[:sample_intermediate]
 
-    # ts = tqdm(timesteps)
     ts = timesteps
-    # for t_idx, (time, time_pre) in enumerate(ts):
     for t_idx, (time, time_pre) in enumerate(ts):
-        # ts.set_description_str(desc=f'time: {time}')
         
-        # with torch.no_grad():
         model_output = model_sample_stDiff_oneV4SP(model,
                                     device=device,
                                     dataloader=dataloader,
@@ -198,17 +178,10 @@ def ddim_sample_stDiff_V5SP(model,
     gt = torch.tensor(gt).to(device)
     x_t =  x_t * (1 - mask) + gt * mask
     
-    # print(timesteps)
     sample_steps = sample_steps
 
     # step size for skipping diffusion steps
     jump = num_step // sample_steps
-    # timesteps = np.arange(0, num_step, jump)
-    # # print(timesteps)
-    # timesteps = np.flipud(timesteps)
-    # if 0 not in timesteps:
-    #     timesteps = np.concatenate((timesteps.astype(np.int64), [0]))
-    # print(timesteps)
     
     timesteps = np.arange(0, num_step, (jump)) + 1
     timesteps = np.flipud(np.concatenate(([0], timesteps)))

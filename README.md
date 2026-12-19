@@ -47,7 +47,7 @@ Dataset: [Google Drive](https://drive.google.com/drive/folders/1-MDyj9ZNgjjnMz8M
 Place the downloaded files (`Data1_processed.h5ad`–`Data4_processed.h5ad`) in the `dataset/` folder.
 
 - Dataset 1: mouse olfactory bulb (Slide-seqV2), 8 sections (0–7)
-- Dataset 2: human DLPFC (10x Visium), 12 sections from three donors (0–3: Br5292, 4–7: Br5595, 8–11: Br8100)
+- Dataset 2: human DLPFC (10x Visium), 12 sections from three donors, indexed 0–11 in the code (0–3: Br5292, 4–7: Br5595, 8–11: Br8100); the paper uses the within-donor index 0–3. The test sections are 6 (Br5595, Slice 2; sample 151671) for interpolation and 11 (Br8100, Slice 3; sample 151676) for extrapolation.
 - Dataset 3: DLPFC donor Br5292, 4 sections (0–3), preprocessed separately
 - Dataset 4: *Drosophila* embryo E16-18h_a (Stereo-seq), 13 sections (0–12)
 
@@ -62,7 +62,7 @@ Create the folders for checkpoints and results before the first run:
 mkdir -p ckpt/vae ckpt/diff ckpt/ode result
 ```
 
-Single-slice reconstruction: set `dataset` and `split_type` at the top of `test_STODEDiff.py`; the ODE-stage batch size and iterations for each task are given in the comments. For Dataset 2, the sections of each donor are modeled as a separate trajectory, with donor identity as a condition (`model/donor_cond.py`).
+Single-slice reconstruction: set `dataset` and `split_type` at the top of `test_STODEDiff.py`; the ODE-stage batch size and iterations for each task are given in the comments.
 
 ```bash
 python test_STODEDiff.py

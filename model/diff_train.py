@@ -6,7 +6,6 @@ import torch.nn as nn
 from tqdm import tqdm
 import torch.nn.functional as F
 from ray.air import session
-import geomloss
 
 from model.diff_scheduler import NoiseScheduler
 
@@ -14,46 +13,6 @@ from process.data import  get_data_loader_oneV5SP, load_data_spCond
 from model.diff_model import *
 from model.diff_sample import *
 
-def train_vae_scNode_SPCond(
-    train_loader, latent_ode_model, device, path = None,
-    pretrain_iters=200, pretrain_lr=1e-3, kl_coeff=0.0, path2 = "/stodediff/ckpt/vae"
-    
-):
-    if path == None:
-        latent_encoder = latent_ode_model.encoder
-        obs_decoder = latent_ode_model.decoder
-        if pretrain_iters > 0:
-            dim_reduction_params = itertools.chain(*[latent_encoder.parameters(), obs_decoder.parameters()])
-            dim_reduction_optimizer = torch.optim.Adam(params=dim_reduction_params, lr=pretrain_lr, betas=(0.95, 0.99))
-            dim_reduction_pbar = tqdm(range(pretrain_iters), desc="[ Pre-Training ]")
-            latent_encoder.train()
-            obs_decoder.train()
-            dim_reduction_loss_list = []
-            for t in dim_reduction_pbar:
-                train_loss = 0
-                for idx, (data, coord) in enumerate(train_loader):
-                    # data = augment_batch(data)
-                    data = data.float()
-                    dim_reduction_optimizer.zero_grad()
-                    latent_mu, latent_std = latent_encoder(data, coord)
-                    latent_sample = sampleGaussian(latent_mu, latent_std)
-                    # recon_obs = obs_decoder(latent_sample)
-                    recon_obs = obs_decoder(latent_sample, coord)
-                    # MSE reconstruction loss
-                    dim_reduction_loss = MSELoss(data, recon_obs) # mean
-                    # KL div between latent dist and N(0, 1)
-                    kl_div = (latent_std**2 + latent_mu**2 - 2*torch.log(latent_std + 1e-5)).mean()
-                    kl_div = kl_div * kl_coeff
-                    vae_loss = dim_reduction_loss + kl_div
-                    # Backward
-                    dim_reduction_pbar.set_postfix({"Loss": "{:.3f}".format(vae_loss)})
-                    dim_reduction_loss_list.append(vae_loss.item())
-                    vae_loss.backward()
-                    dim_reduction_optimizer.step()
-            latent_encoder.eval()
-            obs_decoder.eval()
-        torch.save(latent_ode_model, path2)
-        # latent_encoder.eval()
 
 # vae loss
 def MSELoss(true_obs, est_obs):
@@ -65,32 +24,6 @@ def MSELoss(true_obs, est_obs):
     '''
     loss_func = nn.MSELoss(reduction="mean")
     return loss_func(est_obs, true_obs)
-
-def SinkhornLoss(true_obs, est_obs, blur=0.05, scaling=0.5, batch_size=None):
-    '''
-    Wasserstein distance computed by Sinkhorn algorithm.
-    :param true_obs (torch.FloatTensor): True expression data.
-    :param est_obs (torch.FloatTensor): Predicted expression data.
-    :param blur (float): Sinkhorn algorithm hyperparameter. Default as 0.05.
-    :param scaling (float): Sinkhorn algorithm hyperparameter. Default as 0.5.
-    :param batch_size (None or int): Either None indicates using all true cell in computation, or an integer indicates
-                                     using only a batch of true cells to save computational costs.
-    :return: (float) Wasserstein distance average over all timepoints.
-    '''
-    n_tps = len(true_obs)
-    loss = 0.0
-    ot_solver = geomloss.SamplesLoss("sinkhorn", p=2, blur=blur, scaling=scaling, debias=True, backend="tensorized")
-    for t in range(n_tps):
-        t_est = est_obs[:, t, :] # TODO 
-        # t_est = est_obs[t]
-        t_true = true_obs[t]
-        if batch_size is not None:
-            cell_idx = np.random.choice(np.arange(t_true.shape[0]), size = batch_size, replace = (t_true.shape[0] < batch_size))
-            t_true = t_true[cell_idx, :]
-        t_loss = ot_solver(t_true, t_est)
-        loss += t_loss
-    loss = loss / n_tps
-    return loss
 
 def sampleGaussian(mean, std):
     '''
@@ -172,17 +105,11 @@ def normal_train_stDiff_oneV5SP(model,
         for i, (x, cond,cond2) in enumerate(dataloader): 
             x = x.float()
             x = augment_batch(x)
-            # cond = vae.encode(x)
             x= x.float().to(device)
-            # x_spatial1= x_spatial1.float().to(device)
-            # x_spatial2 = x_spatial2.float().to(device)
             
             cond = cond.float().to(device)
-            # cond2 = cond2.long().to(device)
             cond2 = cond2.float().to(device)
             
-            # x = torch.squeeze(x)
-            # x_cond2 = torch.squeeze(x_cond2)
 
             noise = torch.randn(x.shape).to(device)
             timesteps = torch.randint(1, diffusion_step, (x.shape[0],)).long()
@@ -195,14 +122,8 @@ def normal_train_stDiff_oneV5SP(model,
             x_noisy = x_t * (1 - mask) + x * mask
 
             noise_pred = model(x_noisy, t=timesteps.to(device), y = cond, y2 = cond2,condi_flag = None, p1=p1) 
-            # loss = criterion(noise_pred, noise)
 
             loss = criterion(noise*(1-mask), noise_pred*(1-mask))
-            # neighborhood loss (not used)
-            # spatial_loss = spatial_consistency_loss(xy=cond2, pred=noise_pred, scale=0.05)
-            # loss += spatial_loss * 0.5  # weight
-            # triplet_loss = compute_triplet_loss(noise_pred, cond2, 0.5, 512)
-            # loss = loss + 0.5 * triplet_loss
             
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)  # type: ignore
@@ -236,12 +157,10 @@ def train_vae_SPCond(
         for t in dim_reduction_pbar:
             train_loss = 0
             for idx, (data, coord) in enumerate(train_loader):
-                # data = augment_batch(data)
                 data = data.float()
                 dim_reduction_optimizer.zero_grad()
                 latent_mu, latent_std = latent_encoder(data, coord)
                 latent_sample = sampleGaussian(latent_mu, latent_std)
-                # recon_obs = obs_decoder(latent_sample)
                 recon_obs = obs_decoder(latent_sample, coord)
                 # MSE reconstruction loss
                 dim_reduction_loss = MSELoss(data, recon_obs) # mean
@@ -384,14 +303,12 @@ def diffusion_impute(diffusion_model, vae, noise_data, labels1, gene_num = 256, 
                                 sample_intermediate=diffusion_step,#(diffusion_step) // 2,#diffusion_step,
                                 model_pred_type='noise',
                                 is_classifier_guidance=True,
-                                # is_classifier_guidance=False,
                                 omega=2)
         
     return imputation 
 
 # decode gene expression from latent representations
 def reconstruct_from_latent_ae_spCond(vae, latent_representations, vae_coord, device, label_value = 1):
-    # vae.eval()  # evaluation mode
     latent_representations = torch.as_tensor(latent_representations, dtype=torch.float32, device = device)
     vae_coord = torch.as_tensor(vae_coord, dtype=torch.float32, device = device)
 
@@ -401,13 +318,3 @@ def reconstruct_from_latent_ae_spCond(vae, latent_representations, vae_coord, de
 
 
 # decode gene expression from latent representations
-def reconstruct_from_latent_ae(vae, latent_representations, device, label_value = 1):
-    # vae.eval()  # evaluation mode
-    latent_representations = torch.as_tensor(latent_representations, dtype=torch.float32, device = device)
-
-    # label = torch.ones(latent_representations.shape[0])
-    label = torch.full((latent_representations.shape[0],), label_value)
-
-    with torch.no_grad():  # no gradient computation
-        reconstructed_data = vae.decoder(latent_representations)
-    return reconstructed_data.cpu().numpy()

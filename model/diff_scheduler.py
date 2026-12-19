@@ -77,7 +77,6 @@ class NoiseScheduler():
         s2 = s2.reshape(-1, 1).to(x_t.device)
         
         x0 = s1 * x_t - s2 * noise
-        # return torch.clamp(x0,min=-1,max=1)
         return x0
 
     def q_posterior(self, x_0, x_t, t):
@@ -168,16 +167,10 @@ class NoiseScheduler():
         else:
             raise NotImplementedError()
             
-        # pred_prev_sample = self.q_posterior(pred_original_sample, sample, t)  # x_t-1 mean
         
-        # variance = 0
-        # if t > 0:
-        #     noise = torch.randn_like(model_output)
             
-        #     variance = (self.get_variance(t) ** 0.5) * noise
 
         
-        # pred_prev_sample = pred_prev_sample + variance  # x_t-1 Reparameteriation
         
         
         
@@ -210,18 +203,6 @@ class NoiseScheduler():
         s1 = s1.reshape(-1, 1).to(x_start.device)
         s2 = s2.reshape(-1, 1).to(x_start.device)
         return s1 * x_start + s2 * x_noise
-
-    def undo(self, image_before_step, img_after_model, est_x_0, t, debug=False):
-        # add noise
-        return self._undo(img_after_model, t)
-
-    def _undo(self, img_out, t):
-        beta = self.betas[t]
-
-        img_in_est = torch.sqrt(1 - beta) * img_out + \
-                     torch.sqrt(beta) * torch.randn_like(img_out)
-
-        return img_in_est
 
     def __len__(self):
         return self.num_timesteps

@@ -17,7 +17,7 @@ def linear(*args, **kwargs):
 # ----------------- Helpers -----------------
 def timestep_embedding(timesteps, dim):
     """
-    sinusoidal timestep embedding, matching the legacy guided_diffusion order.
+    sinusoidal timestep embedding
     timesteps: (B,) long tensor
     returns (B, dim)
     """
